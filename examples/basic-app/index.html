@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>vjsrouter CDN Example</title>
+    <style>
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            line-height: 1.6;
+            margin: 0;
+            background-color: #f8f9fa;
+            color: #212529;
+        }
+        nav { 
+            background-color: #343a40;
+            padding: 1rem;
+            border-bottom: 3px solid #007bff;
+        }
+        nav a { 
+            color: white;
+            text-decoration: none;
+            margin-right: 1.5rem;
+            font-weight: 500;
+        }
+        nav a:hover { 
+            text-decoration: underline;
+        }
+        main { 
+            padding: 2rem;
+            max-width: 900px;
+            margin: auto;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.05);
+            margin-top: 2rem;
+        }
+        h1 { 
+            color: #007bff;
+            border-bottom: 2px solid #dee2e6;
+            padding-bottom: 0.5rem;
+        }
+        code {
+            background-color: #e9ecef;
+            padding: 0.2em 0.4em;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- The entire application will be rendered inside this div -->
+    <div id="app"></div>
+
+    <!-- 
+      Include the vjsrouter library from the jsDelivr CDN.
+      This is the only external dependency needed.
+    -->
+    <script src="https://cdn.jsdelivr.net/npm/vjsrouter@1.0.3/dist/vjsrouter.umd.js"></script>
+
+</body>
+</html>

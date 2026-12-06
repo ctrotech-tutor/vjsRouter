@@ -1,7 +1,0 @@
-{
-  "routes": [
-    { "path": "/", "file": "./pages/home.js" },
-    { "path": "/about", "file": "./pages/about.js" },
-    { "path": "/user/:id", "file": "./pages/profile.js" }
-  ]
-}

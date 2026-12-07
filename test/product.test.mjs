@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { buildSite, checkSite } from '../lib/build/build.js';
 import { composeLayout } from '../lib/html/compose.js';
+import { rewriteCssUrls, rewriteHtmlUrls } from '../lib/html/urls.js';
 import { discoverSite } from '../lib/routes/discover.js';
 import { normalizeRequestPath, resolveRoute } from '../lib/routes/resolve.js';
 import { startDevServer } from '../lib/dev-server/server.js';
+import { DevSiteState, startSiteWatcher } from '../lib/dev-server/watch.js';
 
 const layout = `<!doctype html>
 <html lang="en">
@@ -51,6 +53,10 @@ async function makeProject(t, { withLayout = true, customNotFound = true } = {})
 test('discovers one deterministic manifest for routes, layout, 404, and assets', async (t) => {
   const root = await makeProject(t);
   const manifest = await discoverSite(root);
+  assert.equal(manifest.pagesDirectory, path.join(root, 'src', 'pages'));
+  assert.equal(manifest.publicDirectory, path.join(root, 'public'));
+  assert.equal(manifest.outputDirectory, path.join(root, 'dist'));
+  assert.equal(manifest.basePath, '/');
   assert.deepEqual(manifest.routes.map(({ pathname, source, output }) => ({ pathname, source, output })), [
     { pathname: '/', source: 'index.html', output: 'index.html' },
     { pathname: '/about/', source: 'about/index.html', output: 'about/index.html' },
@@ -58,6 +64,190 @@ test('discovers one deterministic manifest for routes, layout, 404, and assets',
   assert.equal(manifest.layout, '_layout.html');
   assert.equal(manifest.notFound, '404.html');
   assert.deepEqual(manifest.assets.map((asset) => asset.urlPath), ['/assets/site.css']);
+});
+
+test('configures source, public, and output directories across checks, builds, and dev watching', async (t) => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'vjsrouter-config-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const pagesDirectory = path.join(root, 'content', 'pages');
+  const publicDirectory = path.join(root, 'static-files');
+  const outputDirectory = path.join(root, 'release', 'site');
+  await mkdir(pagesDirectory, { recursive: true });
+  await mkdir(publicDirectory, { recursive: true });
+  await writeFile(path.join(pagesDirectory, 'index.html'), page('Configured home', '<h1>Configured home</h1><a href="/about/">About</a>'));
+  const configuredLayout = layout.replace('<title>Site shell</title>', '<link rel="stylesheet" href="/assets/site.css"><title>Site shell</title>');
+  await writeFile(path.join(pagesDirectory, '_layout.html'), configuredLayout);
+  await writeFile(path.join(pagesDirectory, '404.html'), page('Configured not found', '<h1>Configured 404</h1><a href="/">Home</a>'));
+  await writeFile(path.join(publicDirectory, 'site.txt'), 'configured public directory');
+  await writeFile(path.join(publicDirectory, 'site.css'), 'body { background: url("/images/site.svg"); }');
+  const configPath = path.join(root, 'vjsrouter.config.json');
+  const writeConfig = (settings) => writeFile(configPath, `${JSON.stringify(settings, null, 2)}\n`);
+  const initialSettings = {
+    pagesDirectory: 'content/pages',
+    publicDirectory: 'static-files',
+    outputDirectory: 'release/site',
+    basePath: '/docs',
+  };
+  await writeConfig(initialSettings);
+
+  const manifest = await checkSite(root);
+  assert.equal(manifest.pagesDirectory, pagesDirectory);
+  assert.equal(manifest.publicDirectory, publicDirectory);
+  assert.equal(manifest.outputDirectory, outputDirectory);
+  assert.equal(manifest.basePath, '/docs/');
+  assert.equal(manifest.routes[0].pathname, '/docs/');
+  assert.equal(manifest.assets.find((asset) => asset.source === 'site.txt').urlPath, '/docs/site.txt');
+  const built = await buildSite(root);
+  assert.equal(built.outputDirectory, outputDirectory);
+  const builtHome = await readFile(path.join(outputDirectory, 'index.html'), 'utf8');
+  assert.match(builtHome, /Configured home/);
+  assert.match(builtHome, /Shared header/);
+  assert.match(builtHome, /href="\/docs\/assets\/site\.css"/);
+  assert.match(builtHome, /href="\/docs\/about\/"/);
+  assert.match(await readFile(path.join(outputDirectory, '404.html'), 'utf8'), /href="\/docs\/"/);
+  assert.equal(await readFile(path.join(outputDirectory, 'site.txt'), 'utf8'), 'configured public directory');
+  assert.equal(
+    await readFile(path.join(outputDirectory, 'site.css'), 'utf8'),
+    'body { background: url("/docs/images/site.svg"); }',
+  );
+
+  const waiters = [];
+  const watcher = await startSiteWatcher(root, {
+    debounceMs: 25,
+    onUpdate: (state) => waiters.splice(0).forEach((resolve) => resolve(state)),
+  });
+  const server = await startDevServer(watcher.state, { host: '127.0.0.1', port: 0 });
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const base = `http://127.0.0.1:${address.port}`;
+  const baseAlias = await fetch(`${base}/docs?from=nav`, { redirect: 'manual' });
+  assert.equal(baseAlias.status, 308);
+  assert.equal(baseAlias.headers.get('location'), '/docs/?from=nav');
+  const prefixedHome = await fetch(`${base}/docs/`);
+  assert.equal(prefixedHome.status, 200);
+  const prefixedHomeHtml = await prefixedHome.text();
+  assert.match(prefixedHomeHtml, /href="\/docs\/about\/"/);
+  assert.match(prefixedHomeHtml, /__vjsrouter\/client\.js\?v=\d+/);
+  const reloadClientPath = prefixedHomeHtml.match(/src="(\/docs\/__vjsrouter\/client\.js\?v=\d+)"/)?.[1];
+  assert.ok(reloadClientPath);
+  const reloadClient = await fetch(`${base}${reloadClientPath}`);
+  assert.match(await reloadClient.text(), /\/docs\/__vjsrouter\/events/);
+  assert.equal((await fetch(`${base}/`)).status, 404);
+  const baseCss = await fetch(`${base}/docs/site.css`);
+  assert.match(await baseCss.text(), /\/docs\/images\/site\.svg/);
+  const waitForUpdate = () => new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('Timed out waiting for a configuration update.')), 3000);
+    waiters.push((state) => {
+      clearTimeout(timeout);
+      resolve(state);
+    });
+  });
+
+  try {
+    const alternatePages = path.join(root, 'alternate', 'pages');
+    const alternatePublic = path.join(root, 'alternate', 'assets');
+    await mkdir(path.join(alternatePages, 'about'), { recursive: true });
+    await mkdir(alternatePublic, { recursive: true });
+    await writeFile(path.join(alternatePages, 'index.html'), page('Alternate home', '<h1>Alternate home</h1>'));
+    await writeFile(path.join(alternatePages, 'about', 'index.html'), page('About', '<h1>About from alternate pages</h1>'));
+    await writeFile(path.join(alternatePublic, 'alternate.txt'), 'alternate public directory');
+
+    let updated = waitForUpdate();
+    await writeConfig({
+      pagesDirectory: 'alternate/pages',
+      publicDirectory: 'alternate/assets',
+      outputDirectory: 'alternate/build',
+      basePath: '/manual/v2',
+    });
+    await updated;
+    assert.equal(watcher.state.error, null);
+    assert.equal(watcher.state.manifest.pagesDirectory, alternatePages);
+    assert.equal(watcher.state.manifest.basePath, '/manual/v2/');
+
+    const about = await fetch(`${base}/manual/v2/about/`);
+    assert.equal(about.status, 200);
+    const aboutHtml = await about.text();
+    assert.match(aboutHtml, /About from alternate pages/);
+    assert.match(aboutHtml, /src="\/manual\/v2\/__vjsrouter\/client\.js\?v=\d+"/);
+    const asset = await fetch(`${base}/manual/v2/alternate.txt`);
+    assert.equal(await asset.text(), 'alternate public directory');
+    assert.equal((await fetch(`${base}/alternate.txt`)).status, 404);
+
+    updated = waitForUpdate();
+    const guides = path.join(alternatePages, 'guides');
+    await mkdir(guides);
+    await writeFile(path.join(guides, 'index.html'), page('Guides', '<h1>Guides</h1>'));
+    await updated;
+    assert.equal((await fetch(`${base}/manual/v2/guides/`)).status, 200);
+  } finally {
+    watcher.close();
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
+});
+
+test('rejects invalid project configuration rather than silently using defaults', async (t) => {
+  const root = await makeProject(t);
+  const configPath = path.join(root, 'vjsrouter.config.json');
+
+  await writeFile(configPath, JSON.stringify({ pagesDirectory: 'src/pages' }));
+  const partial = await checkSite(root);
+  assert.equal(partial.publicDirectory, path.join(root, 'public'));
+  assert.equal(partial.outputDirectory, path.join(root, 'dist'));
+
+  await writeFile(configPath, '{ invalid json');
+  await assert.rejects(checkSite(root), /Could not parse vjsrouter\.config\.json/);
+
+  await writeFile(configPath, JSON.stringify({ pagesDirectory: '../outside' }));
+  await assert.rejects(checkSite(root), /cannot contain "\.\."/);
+
+  await writeFile(configPath, JSON.stringify({ outputDirectory: 'src/pages/generated' }));
+  await assert.rejects(checkSite(root), /must not overlap/);
+
+  await writeFile(configPath, JSON.stringify({ pageDirectory: 'src/pages' }));
+  await assert.rejects(checkSite(root), /unknown setting "pageDirectory"/);
+
+  await writeFile(configPath, JSON.stringify({ outputDirectory: '.git' }));
+  await assert.rejects(checkSite(root), /cannot overlap the config file, \.git, or node_modules/);
+
+  await writeFile(configPath, JSON.stringify({ pagesDirectory: root }));
+  await assert.rejects(checkSite(root), /must be relative to the project directory/);
+
+  const linkedPages = path.join(root, 'linked-pages');
+  await symlink(path.join(root, 'src', 'pages'), linkedPages, process.platform === 'win32' ? 'junction' : 'dir');
+  await writeFile(configPath, JSON.stringify({ pagesDirectory: 'linked-pages' }));
+  await assert.rejects(checkSite(root), /cannot pass through symbolic link/);
+
+  await writeFile(configPath, JSON.stringify({ basePath: '//docs/' }));
+  await assert.rejects(checkSite(root), /basePath.*must start with one slash/);
+
+  await writeFile(configPath, JSON.stringify({ basePath: '/Docs/' }));
+  await assert.rejects(checkSite(root), /basePath.*segments must use lower-case/);
+
+  await writeFile(configPath, JSON.stringify({ basePath: '/docs?preview=1' }));
+  await assert.rejects(checkSite(root), /basePath.*must not contain/);
+});
+
+test('prefixes local root-relative HTML and CSS URLs without reformatting other source', () => {
+  const source = '<!doctype html>\n<html><head>\n<link href="/css/site.css">\n<link href="/manual/already.css">\n<link href="//cdn.example.test/site.css">\n<style>\n.hero { background: url(\'/img/hero.svg\'); }\n</style>\n</head><body>\n<a href="/about/?from=top#intro">About</a>\n<img src="/img/photo.jpg" srcset="/img/small.jpg 1x, /img/large.jpg 2x, //cdn.example.test/remote.jpg 3x, data:image/svg+xml,%3Csvg 4x">\n<div style="background-image: url(/img/pattern.svg)"></div>\n<a href="#section">Section</a><a href="https://example.test/page">External</a>\n<p>  Keep this whitespace.  </p>\n</body></html>';
+  const rewritten = rewriteHtmlUrls(source, '/manual/');
+
+  assert.match(rewritten, /href="\/manual\/css\/site\.css"/);
+  assert.match(rewritten, /href="\/manual\/already\.css"/);
+  assert.match(rewritten, /href="\/\/cdn\.example\.test\/site\.css"/);
+  assert.match(rewritten, /href="\/manual\/about\/\?from=top#intro"/);
+  assert.match(rewritten, /src="\/manual\/img\/photo\.jpg"/);
+  assert.match(rewritten, /srcset="\/manual\/img\/small\.jpg 1x, \/manual\/img\/large\.jpg 2x, \/\/cdn\.example\.test\/remote\.jpg 3x, data:image\/svg\+xml,%3Csvg 4x"/);
+  assert.match(rewritten, /url\('\/manual\/img\/hero\.svg'\)/);
+  assert.match(rewritten, /url\(\/manual\/img\/pattern\.svg\)/);
+  assert.match(rewritten, /href="#section"/);
+  assert.match(rewritten, /href="https:\/\/example\.test\/page"/);
+  assert.ok(rewritten.includes('<p>  Keep this whitespace.  </p>'));
+
+  const css = '@import "/css/base.css";\n.hero { background: url(\'/img/hero.svg\'); }\n.external { background: url(//cdn.example.test/image.svg); }\n';
+  assert.equal(
+    rewriteCssUrls(css, '/manual/'),
+    '@import "/manual/css/base.css";\n.hero { background: url(\'/manual/img/hero.svg\'); }\n.external { background: url(//cdn.example.test/image.svg); }\n',
+  );
 });
 
 test('normalizes URLs without using request paths as filesystem paths', () => {
@@ -69,7 +259,50 @@ test('normalizes URLs without using request paths as filesystem paths', () => {
   assert.throws(() => normalizeRequestPath('/%2e%2e/private/'), /Unsafe route path segment/);
 });
 
-test('resolves canonical pages, redirects aliases, and distinguishes missing paths', async (t) => {
+test('canonicalizes route aliases while preserving queries and rejecting unsafe paths', async (t) => {
+  const root = await makeProject(t);
+  const manifest = await discoverSite(root);
+
+  for (const requestTarget of ['/about?from=nav', '/about/index.html?from=nav', '/about//?from=nav']) {
+    const result = resolveRoute(manifest, requestTarget);
+    assert.equal(result.kind, 'redirect', requestTarget);
+    assert.equal(result.location, '/about/?from=nav', requestTarget);
+  }
+  assert.equal(resolveRoute(manifest, '/index.html?from=nav').location, '/?from=nav');
+  assert.equal(resolveRoute(manifest, '/About/').kind, 'not-found');
+
+  const unsafePaths = [
+    ['/a%2Fb/', /Unsafe route path segment/],
+    ['/a%5Cb/', /Unsafe route path segment/],
+    ['/%2e%2e/private/', /Unsafe route path segment/],
+    ['/%ZZ/', /Malformed percent escape/],
+    ['//example.com/', /single slash/],
+  ];
+  for (const [requestTarget, expectedError] of unsafePaths) {
+    assert.throws(() => normalizeRequestPath(requestTarget), expectedError);
+  }
+});
+
+test('rejects unsupported page paths and symbolic links', async (t) => {
+  const root = await makeProject(t);
+  const pages = path.join(root, 'src', 'pages');
+  await mkdir(path.join(pages, 'Bad Name'));
+  await assert.rejects(discoverSite(root), /Invalid route directory/);
+  await rm(path.join(pages, 'Bad Name'), { recursive: true });
+
+  await writeFile(path.join(pages, 'draft.html'), '<!doctype html>');
+  await assert.rejects(discoverSite(root), /Pages must be named index.html/);
+  await rm(path.join(pages, 'draft.html'));
+
+  await symlink(
+    path.join(root, 'public'),
+    path.join(pages, 'external'),
+    process.platform === 'win32' ? 'junction' : 'dir',
+  );
+  await assert.rejects(discoverSite(root), /Symbolic links are not allowed/);
+});
+
+test('resolves canonical pages, redirects aliases, and returns not-found otherwise', async (t) => {
   const root = await makeProject(t);
   const manifest = await discoverSite(root);
   assert.equal(resolveRoute(manifest, '/about/').kind, 'page');
@@ -141,6 +374,16 @@ test('rejects output collisions between pages and public files', async (t) => {
   await assert.rejects(checkSite(root), /collide/);
 });
 
+test('reserves the base-prefixed dev-server endpoint namespace from public assets', async (t) => {
+  const root = await makeProject(t);
+  const configPath = path.join(root, 'vjsrouter.config.json');
+  await writeFile(configPath, JSON.stringify({ basePath: '/docs/' }));
+  const reserved = path.join(root, 'public', 'docs', '__vjsrouter');
+  await mkdir(reserved, { recursive: true });
+  await writeFile(path.join(reserved, 'events'), 'public content');
+  await assert.rejects(checkSite(root), /conflicts with file docs\/__vjsrouter/);
+});
+
 test('rejects file-versus-directory output collisions', async (t) => {
   const root = await makeProject(t);
   await writeFile(path.join(root, 'public', 'about'), 'not a directory');
@@ -149,8 +392,8 @@ test('rejects file-versus-directory output collisions', async (t) => {
 
 test('serves pages, redirects, assets, 404s, and method errors from the shared manifest', async (t) => {
   const root = await makeProject(t);
-  const manifest = await checkSite(root);
-  const server = await startDevServer(root, manifest, { host: '127.0.0.1', port: 0 });
+  const state = new DevSiteState(await checkSite(root));
+  const server = await startDevServer(state, { host: '127.0.0.1', port: 0 });
   t.after(() => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
   const address = server.address();
   assert.ok(address && typeof address === 'object');
@@ -188,4 +431,101 @@ test('serves pages, redirects, assets, 404s, and method errors from the shared m
 
   const post = await fetch(`${base}/`, { method: 'POST' });
   assert.equal(post.status, 405);
+});
+
+test('dev watcher discovers new routes and pauses requests for invalid edits', async (t) => {
+  const root = await makeProject(t);
+  const waiters = [];
+  const watcher = await startSiteWatcher(root, {
+    debounceMs: 30,
+    onUpdate: (state) => waiters.splice(0).forEach((resolve) => resolve(state)),
+    onError: (message) => assert.fail(message),
+  });
+  const server = await startDevServer(watcher.state, { host: '127.0.0.1', port: 0 });
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const base = `http://127.0.0.1:${address.port}`;
+  const eventResponse = await fetch(`${base}/__vjsrouter/events?version=${watcher.state.version}`);
+  assert.equal(eventResponse.status, 200);
+  const eventReader = eventResponse.body.getReader();
+  const readUntil = async (reader, marker) => {
+    let text = '';
+    const timeout = setTimeout(() => reader.cancel(), 3000);
+    try {
+      while (!text.includes(marker)) {
+        const { done, value } = await reader.read();
+        if (done) throw new Error(`Event stream closed before ${marker}.`);
+        text += new TextDecoder().decode(value);
+      }
+      return text;
+    } finally {
+      clearTimeout(timeout);
+    }
+  };
+  let eventText = await readUntil(eventReader, ': connected');
+  const readEventUntil = async (marker) => {
+    const next = await readUntil(eventReader, marker);
+    eventText += next;
+    return eventText;
+  };
+
+  const waitForUpdate = () => new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error('Timed out waiting for a filesystem update.')), 3000);
+    waiters.push((state) => {
+      clearTimeout(timeout);
+      resolve(state);
+    });
+  });
+
+  try {
+    let updated = waitForUpdate();
+    const contactDirectory = path.join(root, 'src', 'pages', 'contact');
+    await mkdir(contactDirectory);
+    await writeFile(path.join(contactDirectory, 'index.html'), page('Contact', '<h1>Contact page</h1>'));
+    await updated;
+    await readEventUntil(`data: ${watcher.state.version}`);
+    const contact = await fetch(`${base}/contact/`);
+    assert.equal(contact.status, 200);
+    const contactHtml = await contact.text();
+    assert.match(contactHtml, /<h1>Contact page<\/h1>/);
+    assert.match(contactHtml, /__vjsrouter\/client\.js\?v=\d+/);
+
+    updated = waitForUpdate();
+    await writeFile(path.join(root, 'public', 'watcher-check.txt'), 'asset update');
+    await updated;
+    await readEventUntil(`data: ${watcher.state.version}`);
+    const asset = await fetch(`${base}/watcher-check.txt`);
+    assert.equal(asset.status, 200);
+    assert.equal(await asset.text(), 'asset update');
+
+    updated = waitForUpdate();
+    await writeFile(path.join(root, 'src', 'pages', 'about', 'index.html'), '<h1>Temporary invalid edit</h1>');
+    await updated;
+    await readEventUntil(`data: ${watcher.state.version}`);
+    assert.ok(watcher.state.error);
+    const unavailable = await fetch(`${base}/about/`);
+    assert.equal(unavailable.status, 503);
+    const unavailableHtml = await unavailable.text();
+    assert.match(unavailableHtml, /this page will refresh automatically/);
+    assert.match(unavailableHtml, /__vjsrouter\/client\.js\?v=\d+/);
+
+    updated = waitForUpdate();
+    await writeFile(path.join(root, 'src', 'pages', 'about', 'index.html'), page('About recovered', '<h1>Recovered page</h1>'));
+    await updated;
+    await readEventUntil(`data: ${watcher.state.version}`);
+    assert.equal(watcher.state.error, null);
+    const recovered = await fetch(`${base}/about/`);
+    assert.equal(recovered.status, 200);
+    assert.match(await recovered.text(), /<h1>Recovered page<\/h1>/);
+
+    const staleEvents = await fetch(`${base}/__vjsrouter/events?version=0`);
+    const staleReader = staleEvents.body.getReader();
+    const staleUpdate = await readUntil(staleReader, `data: ${watcher.state.version}`);
+    assert.match(staleUpdate, /event: update/);
+    await staleReader.cancel();
+  } finally {
+    await eventReader.cancel();
+    watcher.close();
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  }
 });

@@ -1,8 +1,10 @@
-import { copyFile, lstat, mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
+import { copyFile, lstat, mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { UserError } from '../errors.ts';
 import { renderNotFound, renderSourcePage } from '../html/render.ts';
+import { rewriteCssUrls, rewriteHtmlUrls } from '../html/urls.ts';
+import { prefixBasePath } from '../routes/paths.ts';
 import { discoverSite } from '../routes/discover.ts';
 import type { SiteManifest } from '../types.ts';
 
@@ -36,12 +38,17 @@ async function writeOutput(outputDirectory: string, relativePath: string, conten
   await writeFile(target, contents);
 }
 
-async function copyPublicAssets(projectRoot: string, outputDirectory: string, manifest: SiteManifest): Promise<void> {
+async function copyPublicAssets(outputDirectory: string, manifest: SiteManifest): Promise<void> {
   for (const asset of manifest.assets) {
-    const source = path.join(projectRoot, 'public', asset.source);
+    const source = path.join(manifest.publicDirectory, asset.source);
     const target = assertSafeRelativeOutput(outputDirectory, asset.output);
     await mkdir(path.dirname(target), { recursive: true });
-    await copyFile(source, target);
+    if (manifest.basePath !== '/' && path.extname(asset.source).toLowerCase() === '.css') {
+      const css = await readFile(source, 'utf8');
+      await writeFile(target, rewriteCssUrls(css, manifest.basePath));
+    } else {
+      await copyFile(source, target);
+    }
   }
 }
 
@@ -68,13 +75,14 @@ function assertNoOutputCollisions(manifest: SiteManifest): void {
     outputs.set(key, output);
   };
 
+  add(prefixBasePath(manifest.basePath, '/__vjsrouter').slice(1));
   for (const route of manifest.routes) add(route.output);
   add('404.html');
   for (const asset of manifest.assets) add(asset.output);
 }
 
-async function replaceOutput(staging: string, outputDirectory: string, projectRoot: string): Promise<void> {
-  const backup = path.join(projectRoot, `.vjsrouter-backup-${randomUUID()}`);
+async function replaceOutput(staging: string, outputDirectory: string): Promise<void> {
+  const backup = path.join(path.dirname(outputDirectory), `.vjsrouter-backup-${randomUUID()}`);
   const outputExists = await exists(outputDirectory);
 
   if (outputExists) {
@@ -95,20 +103,22 @@ async function replaceOutput(staging: string, outputDirectory: string, projectRo
 
 export async function buildSite(projectDirectory: string): Promise<BuildResult> {
   const projectRoot = path.resolve(projectDirectory);
-  const outputDirectory = path.join(projectRoot, 'dist');
   const manifest = await discoverSite(projectRoot);
+  const outputDirectory = manifest.outputDirectory;
   assertNoOutputCollisions(manifest);
 
-  const staging = await mkdtemp(path.join(projectRoot, '.vjsrouter-build-'));
+  await mkdir(path.dirname(outputDirectory), { recursive: true });
+  const staging = await mkdtemp(path.join(path.dirname(outputDirectory), '.vjsrouter-build-'));
 
   try {
     for (const route of manifest.routes) {
-      const html = await renderSourcePage(projectRoot, manifest, route.source);
-      await writeOutput(staging, route.output, html);
+      const html = await renderSourcePage(manifest, route.source);
+      await writeOutput(staging, route.output, rewriteHtmlUrls(html, manifest.basePath));
     }
-    await writeOutput(staging, '404.html', await renderNotFound(projectRoot, manifest));
-    await copyPublicAssets(projectRoot, staging, manifest);
-    await replaceOutput(staging, outputDirectory, projectRoot);
+    const notFound = await renderNotFound(manifest);
+    await writeOutput(staging, '404.html', rewriteHtmlUrls(notFound, manifest.basePath));
+    await copyPublicAssets(staging, manifest);
+    await replaceOutput(staging, outputDirectory);
   } catch (error) {
     await rm(staging, { recursive: true, force: true });
     throw error;
@@ -121,7 +131,16 @@ export async function checkSite(projectDirectory: string): Promise<SiteManifest>
   const projectRoot = path.resolve(projectDirectory);
   const manifest = await discoverSite(projectRoot);
   assertNoOutputCollisions(manifest);
-  for (const route of manifest.routes) await renderSourcePage(projectRoot, manifest, route.source);
-  await renderNotFound(projectRoot, manifest);
+  for (const route of manifest.routes) {
+    rewriteHtmlUrls(await renderSourcePage(manifest, route.source), manifest.basePath);
+  }
+  rewriteHtmlUrls(await renderNotFound(manifest), manifest.basePath);
+  if (manifest.basePath !== '/') {
+    for (const asset of manifest.assets) {
+      if (path.extname(asset.source).toLowerCase() !== '.css') continue;
+      const css = await readFile(path.join(manifest.publicDirectory, asset.source), 'utf8');
+      rewriteCssUrls(css, manifest.basePath);
+    }
+  }
   return manifest;
 }

@@ -17,7 +17,9 @@ Only `index.html` files inside `src/pages/` create routes:
 | `src/pages/about/index.html` | `/about/` | `dist/about/index.html` |
 | `src/pages/guides/first-steps/index.html` | `/guides/first-steps/` | `dist/guides/first-steps/index.html` |
 
-The optional `src/pages/_layout.html` is reserved for one project-wide layout and is not a route. The optional `src/pages/404.html` is the not-found page and builds to `dist/404.html`; it is not a normal route. If the project-wide layout exists, it also wraps the custom not-found page. Static assets live in `public/` and are copied to the output root, not mixed into the page tree.
+These paths show the defaults. `vjsrouter.config.json` can select different pages, public, and output directories without changing the route-to-output mapping. If `basePath` is not `/`, the public URLs shown here receive that prefix while the output tree stays the same; see the [configuration contract](configuration-contract.md) and [base-path contract](base-path-contract.md).
+
+The optional `src/pages/_layout.html` is reserved for one project-wide layout and is not a route. The optional `src/pages/404.html` is the not-found page and builds to `dist/404.html`; it is not a normal route. If the project-wide layout exists, it also wraps the custom not-found page. Static assets live in `public/` and are copied to the output root, not mixed into the page tree. The `__vjsrouter/` output path beneath the configured base path is reserved for development-server endpoints and cannot be used for public files.
 
 In the first release, other HTML files inside `src/pages/` are errors rather than silently ignored routes. Dynamic segments, catch-all routes, page aliases, nested layouts, and route-specific layout selection are deferred.
 

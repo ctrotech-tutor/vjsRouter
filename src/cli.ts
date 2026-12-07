@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import path from 'node:path';
+import type { Server } from 'node:http';
 import { buildSite, checkSite } from './build/build.ts';
 import { startDevServer } from './dev-server/server.ts';
+import { startSiteWatcher } from './dev-server/watch.ts';
 import { UserError } from './errors.ts';
 
 const help = `Usage: vjsrouter <command>
@@ -23,22 +25,43 @@ function readPort(): number {
 }
 
 async function runDev(projectRoot: string): Promise<void> {
-  const manifest = await checkSite(projectRoot);
+  const site = await startSiteWatcher(projectRoot, {
+    onUpdate: (state) => {
+      if (state.error) console.error(`[dev] Update rejected: ${state.error}`);
+      else console.log('[dev] Project updated.');
+    },
+    onError: (message) => console.error(`[dev] ${message}`),
+  });
+
   const host = process.env.VJS_HOST ?? '127.0.0.1';
-  const server = await startDevServer(projectRoot, manifest, { host, port: readPort() });
+  let server: Server;
+  try {
+    server = await startDevServer(site.state, { host, port: readPort() });
+  } catch (error) {
+    site.close();
+    throw error;
+  }
+
   const address = server.address();
   const port = typeof address === 'object' && address ? address.port : readPort();
   const displayHost = host === '0.0.0.0' ? 'localhost' : host;
   console.log(`Local site: http://${displayHost}:${port}/`);
-  console.log('Restart the server after adding or removing pages or public files.');
+  const pagesDirectory = `${path.relative(projectRoot, site.state.manifest.pagesDirectory)}${path.sep}`;
+  const publicDirectory = `${path.relative(projectRoot, site.state.manifest.publicDirectory)}${path.sep}`;
+  console.log(`Watching ${pagesDirectory} and ${publicDirectory}. The browser will reload after changes.`);
 
-  await new Promise<void>((resolve, reject) => {
-    const stop = (): void => {
-      server.close((error) => error ? reject(error) : resolve());
-    };
-    process.once('SIGINT', stop);
-    process.once('SIGTERM', stop);
-  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const stop = (): void => {
+        server.close((error) => error ? reject(error) : resolve());
+        server.closeAllConnections();
+      };
+      process.once('SIGINT', stop);
+      process.once('SIGTERM', stop);
+    });
+  } finally {
+    site.close();
+  }
 }
 
 async function main(): Promise<void> {

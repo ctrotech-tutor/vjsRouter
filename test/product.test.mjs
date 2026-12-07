@@ -228,7 +228,7 @@ test('rejects invalid project configuration rather than silently using defaults'
 });
 
 test('prefixes local root-relative HTML and CSS URLs without reformatting other source', () => {
-  const source = '<!doctype html>\n<html><head>\n<link href="/css/site.css">\n<link href="/manual/already.css">\n<link href="//cdn.example.test/site.css">\n<style>\n.hero { background: url(\'/img/hero.svg\'); }\n</style>\n</head><body>\n<a href="/about/?from=top#intro">About</a>\n<img src="/img/photo.jpg" srcset="/img/small.jpg 1x, /img/large.jpg 2x, //cdn.example.test/remote.jpg 3x, data:image/svg+xml,%3Csvg 4x">\n<div style="background-image: url(/img/pattern.svg)"></div>\n<a href="#section">Section</a><a href="https://example.test/page">External</a>\n<p>  Keep this whitespace.  </p>\n</body></html>';
+  const source = '<!doctype html>\n<html><head>\n<link href="/css/site.css">\n<link href="/manual/already.css">\n<link href="//cdn.example.test/site.css">\n<style>\n.hero { background: url(\'/img/hero.svg\'); }\n</style>\n</head><body>\n<a href="/about/?from=top#intro">About</a>\n<img src="/img/photo.jpg" srcset="/img/small.jpg 1x, /img/large.jpg 2x, //cdn.example.test/remote.jpg 3x, data:image/svg+xml,%3Csvg 4x">\n<link rel="preload" as="image" imagesrcset="/img/hero-small.jpg 1x, /manual/hero-current.jpg 1.5x, /img/hero-large.jpg 2x, //cdn.example.test/hero.jpg 3x">\n<div style="background-image: url(/img/pattern.svg)"></div>\n<a href="#section">Section</a><a href="https://example.test/page">External</a>\n<p>  Keep this whitespace.  </p>\n</body></html>';
   const rewritten = rewriteHtmlUrls(source, '/manual/');
 
   assert.match(rewritten, /href="\/manual\/css\/site\.css"/);
@@ -237,6 +237,7 @@ test('prefixes local root-relative HTML and CSS URLs without reformatting other 
   assert.match(rewritten, /href="\/manual\/about\/\?from=top#intro"/);
   assert.match(rewritten, /src="\/manual\/img\/photo\.jpg"/);
   assert.match(rewritten, /srcset="\/manual\/img\/small\.jpg 1x, \/manual\/img\/large\.jpg 2x, \/\/cdn\.example\.test\/remote\.jpg 3x, data:image\/svg\+xml,%3Csvg 4x"/);
+  assert.match(rewritten, /imagesrcset="\/manual\/img\/hero-small\.jpg 1x, \/manual\/hero-current\.jpg 1\.5x, \/manual\/img\/hero-large\.jpg 2x, \/\/cdn\.example\.test\/hero\.jpg 3x"/);
   assert.match(rewritten, /url\('\/manual\/img\/hero\.svg'\)/);
   assert.match(rewritten, /url\(\/manual\/img\/pattern\.svg\)/);
   assert.match(rewritten, /href="#section"/);

@@ -129,7 +129,7 @@ function replaceAttributeValue(source: string, start: number, end: number, value
 
 function rewriteAttributeValue(name: string, value: string, basePath: string): string {
   if (urlAttributes.has(name)) return rewriteRootRelativeUrl(value, basePath);
-  if (name === 'srcset') return rewriteSrcset(value, basePath);
+  if (name === 'srcset' || name === 'imagesrcset') return rewriteSrcset(value, basePath);
   if (name === 'style') return rewriteCssUrls(value, basePath);
   return value;
 }

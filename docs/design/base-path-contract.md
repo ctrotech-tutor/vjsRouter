@@ -17,7 +17,7 @@ A static site may be published below a host path, such as `https://example.test/
 - The root route becomes `/docs/`; `/docs/about/` maps to the same `about/index.html` build output as before.
 - Dev requests and assets are served beneath the configured prefix. Requests outside it do not alias into the site.
 - Canonical redirects stay within the prefix and keep their query string.
-- Root-relative local URLs in HTML URL attributes are prefixed. This includes `href`, `src`, `action`, `formaction`, `poster`, `cite`, `data`, `background`, `manifest`, and `xlink:href`. `srcset` candidates are handled individually.
+- Root-relative local URLs in HTML URL attributes are prefixed. This includes `href`, `src`, `action`, `formaction`, `poster`, `cite`, `data`, `background`, `manifest`, and `xlink:href`. `srcset` and `imagesrcset` candidates are handled individually.
 - Root-relative CSS `url(...)` and `@import` references are prefixed in inline styles, `<style>` blocks, and public `.css` files.
 - URLs that are already under the prefix, relative URLs, fragments, `data:` URLs, absolute URLs, and protocol-relative URLs are left alone.
 - The dev-only reload script and event stream are also mounted under the prefix; production HTML and assets contain no reload client.
@@ -33,7 +33,7 @@ A static host still needs to map requests beneath that path to the built files a
 ## Acceptance cases
 
 - Root and nested pages, assets, redirects, and dev-only endpoints use the prefix consistently.
-- Root-relative HTML URLs, `srcset`, inline CSS, style blocks, and public stylesheet URLs are prefixed; external, already-prefixed, fragment, data, and relative URLs are unchanged.
+- Root-relative HTML URLs, `srcset` and `imagesrcset` candidates, inline CSS, style blocks, and public stylesheet URLs are prefixed; external, already-prefixed, fragment, data, and relative URLs are unchanged.
 - CSS and HTML source outside the modified URL value remain byte-for-byte unchanged.
 - Invalid base paths fail configuration validation with a message naming `basePath`.
 - A build at `/` stays byte-identical to the existing default behavior.

@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+
+const repositoryRoot = path.resolve(import.meta.dirname, '..');
+const npmCli = process.env.npm_execpath;
+
+function runNpm(args, { cwd, timeout = 180_000 }) {
+  const command = npmCli ? process.execPath : process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  const commandArgs = npmCli ? [npmCli, ...args] : args;
+  const result = spawnSync(command, commandArgs, {
+    cwd,
+    encoding: 'utf8',
+    timeout,
+    maxBuffer: 8 * 1024 * 1024,
+    windowsHide: true,
+    shell: !npmCli && process.platform === 'win32',
+  });
+  assert.ifError(result.error);
+  assert.equal(
+    result.status,
+    0,
+    [
+      `Command failed: npm ${args.join(' ')}`,
+      result.stdout,
+      result.stderr,
+    ].filter(Boolean).join('\n'),
+  );
+  return result.stdout;
+}
+
+test('packed package installs in an isolated consumer and its CLI checks and builds a site', { timeout: 240_000 }, async (t) => {
+  const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), 'vjsrouter-pack-install-'));
+  t.after(() => rm(temporaryRoot, { recursive: true, force: true }));
+
+  const packDirectory = path.join(temporaryRoot, 'pack');
+  const consumerDirectory = path.join(temporaryRoot, 'consumer');
+  await mkdir(packDirectory);
+  await mkdir(consumerDirectory);
+
+  const packOutput = runNpm(['pack', '--json', '--pack-destination', packDirectory], {
+    cwd: repositoryRoot,
+  });
+  const [packed] = JSON.parse(packOutput);
+  assert.ok(packed?.filename, 'npm pack should report the generated tarball filename.');
+  assert.ok(packed.files.some(({ path: file }) => file === 'lib/cli.js'), 'the tarball must contain the CLI entry point.');
+  assert.ok(packed.files.some(({ path: file }) => file === 'lib/build/build.js'), 'the tarball must contain build implementation code.');
+  assert.ok(packed.files.some(({ path: file }) => file === 'docs/design/route-contract.md'), 'the tarball must contain the route documentation.');
+
+  const tarballPath = path.join(packDirectory, packed.filename);
+  await writeFile(path.join(consumerDirectory, 'package.json'), JSON.stringify({
+    name: 'vjsrouter-install-smoke-consumer',
+    private: true,
+    version: '1.0.0',
+  }, null, 2) + '\n');
+  runNpm([
+    'install',
+    '--no-audit',
+    '--no-fund',
+    '--prefer-offline',
+    '--prefix',
+    consumerDirectory,
+    tarballPath,
+  ], { cwd: consumerDirectory });
+
+  const installedManifest = JSON.parse(await readFile(
+    path.join(consumerDirectory, 'node_modules', 'vjsrouter', 'package.json'),
+    'utf8',
+  ));
+  assert.equal(installedManifest.bin.vjsrouter, './lib/cli.js');
+
+  const pagesDirectory = path.join(consumerDirectory, 'src', 'pages');
+  await mkdir(pagesDirectory, { recursive: true });
+  await mkdir(path.join(consumerDirectory, 'public'));
+  await writeFile(path.join(pagesDirectory, 'index.html'), [
+    '<!doctype html>',
+    '<html lang="en">',
+    '<head><meta charset="utf-8"><title>Installed CLI smoke test</title></head>',
+    '<body><main><h1>Installed package works</h1></main></body>',
+    '</html>',
+    '',
+  ].join('\n'));
+
+  const checkOutput = runNpm([
+    'exec', '--prefix', consumerDirectory, '--', 'vjsrouter', 'check',
+  ], { cwd: consumerDirectory });
+  assert.match(checkOutput, /Checked 1 routes and 0 public files\./);
+
+  const buildOutput = runNpm([
+    'exec', '--prefix', consumerDirectory, '--', 'vjsrouter', 'build',
+  ], { cwd: consumerDirectory });
+  assert.match(buildOutput, /Built 1 routes and 0 public files/);
+
+  const builtFiles = (await readdir(path.join(consumerDirectory, 'dist'))).sort();
+  assert.deepEqual(builtFiles, ['404.html', 'index.html']);
+  const builtHome = await readFile(path.join(consumerDirectory, 'dist', 'index.html'), 'utf8');
+  assert.match(builtHome, /Installed package works/);
+  assert.match(await readFile(path.join(consumerDirectory, 'dist', '404.html'), 'utf8'), /Page not found/);
+});

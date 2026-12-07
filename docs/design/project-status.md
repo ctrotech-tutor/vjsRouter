@@ -32,24 +32,24 @@ vjsRouter is an early, private, unreleased static-first experiment for organizin
 
 ## Verification status
 
-- Product tests: 22, run by `npm test`.
-- CI: Node.js 22.18 and 24.x on Ubuntu, macOS, and Windows. The latest merged PR (#6) passed all six matrix jobs and both configured security checks.
+- Product tests: 22 existing product/integration tests plus an isolated packed-install smoke test, run by `npm test`.
+- CI: Node.js 22.18 and 24.x on Ubuntu, macOS, and Windows. The latest merged PR (#6) passed all six matrix jobs and both configured security checks; the new package-install smoke test has passed locally and will run in the matrix through `npm test`.
 - Other local gates used for recent changes: `npm run check:types`, `npm run check`, `npm run build`, `npm pack --dry-run`, `npm audit --omit=dev` (0 production vulnerabilities at last run), and `git diff --check`.
 - The isolated layout and route experiments have 18 tests between them, run separately from `npm test`; they are historical comparison spikes, not currently part of the CI test command.
 - A reference static-mount integration test verifies that a prefixed build works when a host maps the prefix to the build directory. It is not a real-provider deployment test.
 
 ## Open decisions and remaining work
 
-### 1. Provider deployment verification — waiting on Vercel project access
+### 1. Provider deployment verification — project created, preview deployment blocked
 
-The user asked to pause Vercel while the prior account was at its free limit, then reconnected another account and authorized another attempt. Read-only project searches for `vjsrouter` and `vjs` both returned no matches. No project was created and no deployment was made. Provider-specific deep-link, canonical redirect, and custom-404 behavior remain unverified.
+The user authorized a dedicated Vercel preview project only, without production promotion or a custom domain. Project `vjsrouter-preview` (`prj_WfiLkyXxhnqlGTUB1hWDsfSYWsZY`, team `team_IrLJPmu42DXsfG4KW3zS3JI0`) now exists with `npm ci`, `npm run build`, and `dist` configured. Its first deployment has not been created: the Vercel connector's deployment request was rejected because the API said the required `projectSettings` object was missing, even when the connector's documented string field was supplied. A follow-up deployment request with an object was rejected by the connector schema. A deployment listing confirmed the project has no deployments. No production promotion or custom domain was created, and the unrelated `ctrotech-dashboard` project was not used.
 
-Resume when the user supplies/selects an existing project or explicitly approves creating one. Verify the built output at both `/` and a non-root base path, including nested pages, assets, canonical slash behavior, and 404 behavior. Do not claim provider support from the reference adapter alone.
+Resume by resolving the first-deployment `projectSettings` payload issue or using another explicitly authorized preview path. Then verify the built output at `/` and a non-root base path, including nested pages, assets, canonical slash behavior, and 404 behavior. Do not claim provider support from the reference adapter alone.
 
 ### 2. Package/release readiness
 
-- Add an isolated packed-install smoke test that installs the tarball in a temporary consumer project and invokes the CLI.
-- The existing `npm pack --dry-run` inspects contents only; package installation and publishing have not been performed.
+- An automated isolated packed-install smoke test now runs as part of `npm test`: it packs the compiled package, installs the tarball into a temporary consumer, invokes the installed `vjsrouter` CLI for `check` and `build`, and inspects the generated home and 404 pages. It passed locally; CI will provide cross-platform confirmation.
+- The existing `npm pack --dry-run` still inspects contents only; public publishing has not been performed.
 - The package remains private. Product/package naming and release policy are undecided.
 
 ### 3. Onboarding

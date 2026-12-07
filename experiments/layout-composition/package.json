@@ -1,0 +1,11 @@
+{
+  "name": "layout-composition-spike",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "parse5": "^8.1.1"
+  }
+}

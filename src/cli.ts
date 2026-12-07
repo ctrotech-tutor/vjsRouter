@@ -1,0 +1,78 @@
+#!/usr/bin/env node
+import path from 'node:path';
+import { buildSite, checkSite } from './build/build.ts';
+import { startDevServer } from './dev-server/server.ts';
+import { UserError } from './errors.ts';
+
+const help = `Usage: vjsrouter <command>
+
+Commands:
+  dev      Check the project and start the local server
+  build    Write a static site to dist/
+  check    Validate routes and page composition
+  help     Show this message
+`;
+
+function readPort(): number {
+  const value = process.env.PORT ?? '3000';
+  const port = Number(value);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new UserError(`PORT must be an integer from 0 to 65535; received "${value}".`);
+  }
+  return port;
+}
+
+async function runDev(projectRoot: string): Promise<void> {
+  const manifest = await checkSite(projectRoot);
+  const host = process.env.VJS_HOST ?? '127.0.0.1';
+  const server = await startDevServer(projectRoot, manifest, { host, port: readPort() });
+  const address = server.address();
+  const port = typeof address === 'object' && address ? address.port : readPort();
+  const displayHost = host === '0.0.0.0' ? 'localhost' : host;
+  console.log(`Local site: http://${displayHost}:${port}/`);
+  console.log('Restart the server after adding or removing pages or public files.');
+
+  await new Promise<void>((resolve, reject) => {
+    const stop = (): void => {
+      server.close((error) => error ? reject(error) : resolve());
+    };
+    process.once('SIGINT', stop);
+    process.once('SIGTERM', stop);
+  });
+}
+
+async function main(): Promise<void> {
+  const [command, ...extra] = process.argv.slice(2);
+  if (!command || command === 'help' || command === '--help' || command === '-h') {
+    process.stdout.write(help);
+    return;
+  }
+  if (extra.length > 0) throw new UserError(`Unexpected argument: ${extra[0]}.\n\n${help}`);
+
+  const projectRoot = path.resolve(process.cwd());
+  if (command === 'check') {
+    const manifest = await checkSite(projectRoot);
+    console.log(`Checked ${manifest.routes.length} routes and ${manifest.assets.length} public files.`);
+    return;
+  }
+  if (command === 'build') {
+    const result = await buildSite(projectRoot);
+    console.log(`Built ${result.manifest.routes.length} routes and ${result.manifest.assets.length} public files in ${result.outputDirectory}.`);
+    return;
+  }
+  if (command === 'dev') {
+    await runDev(projectRoot);
+    return;
+  }
+
+  throw new UserError(`Unknown command: ${command}.\n\n${help}`);
+}
+
+main().catch((error: unknown) => {
+  if (error instanceof UserError) {
+    console.error(error.message);
+  } else {
+    console.error(error);
+  }
+  process.exitCode = 1;
+});

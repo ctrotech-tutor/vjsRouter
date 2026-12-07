@@ -262,30 +262,64 @@ test('prefixes local root-relative HTML and CSS URLs without reformatting other 
   );
 });
 
-test('normalizes URLs without using request paths as filesystem paths', () => {
-  assert.deepEqual(normalizeRequestPath('/about?from=nav'), {
-    pathname: '/about/', search: '?from=nav', hash: '', needsRedirect: true,
-  });
-  assert.equal(normalizeRequestPath('/about/index.html').pathname, '/about/');
-  assert.throws(() => normalizeRequestPath('/a%2Fb/'), /Unsafe route path segment/);
-  assert.throws(() => normalizeRequestPath('/%2e%2e/private/'), /Unsafe route path segment/);
+test('normalizes request-target paths once and never turns them into filesystem paths', () => {
+  const cases = [
+    ['/about?from=nav', { pathname: '/about/', assetPathname: '/about', search: '?from=nav', hash: '', needsRedirect: true }],
+    ['/about/index.html?from=nav', { pathname: '/about/', assetPathname: '/about/index.html', search: '?from=nav', hash: '', needsRedirect: true }],
+    ['/about//?from=nav', { pathname: '/about/', assetPathname: '/about/', search: '?from=nav', hash: '', needsRedirect: true }],
+    ['/%61bout/', { pathname: '/about/', assetPathname: '/about/', search: '', hash: '', needsRedirect: true }],
+    ['/about?from=a%2Fb#section', { pathname: '/about/', assetPathname: '/about', search: '?from=a%2Fb', hash: '#section', needsRedirect: true }],
+    ['/%252e%252e/', { pathname: '/%252e%252e/', assetPathname: '/%252e%252e/', search: '', hash: '', needsRedirect: false }],
+    ['/guide%3Fpart/', { pathname: '/guide%3Fpart/', assetPathname: '/guide%3Fpart/', search: '', hash: '', needsRedirect: false }],
+    ['/café/', { pathname: '/caf%C3%A9/', assetPathname: '/caf%C3%A9/', search: '', hash: '', needsRedirect: true }],
+    ['/%E2%98%83/', { pathname: '/%E2%98%83/', assetPathname: '/%E2%98%83/', search: '', hash: '', needsRedirect: false }],
+  ];
+
+  for (const [requestTarget, expected] of cases) {
+    assert.deepEqual(normalizeRequestPath(requestTarget), expected, requestTarget);
+    const canonical = normalizeRequestPath(expected.pathname);
+    assert.equal(canonical.pathname, expected.pathname, `${requestTarget} must normalize idempotently`);
+    assert.equal(canonical.needsRedirect, false, `${requestTarget} canonical path must not redirect again`);
+    const canonicalAssetPath = normalizeRequestPath(expected.assetPathname);
+    assert.equal(canonicalAssetPath.assetPathname, expected.assetPathname,
+      `${requestTarget} asset pathname must normalize idempotently`);
+  }
 });
 
 test('canonicalizes route aliases while preserving queries and rejecting unsafe paths', async (t) => {
   const root = await makeProject(t);
   const manifest = await discoverSite(root);
 
-  for (const requestTarget of ['/about?from=nav', '/about/index.html?from=nav', '/about//?from=nav']) {
+  const resolutions = [
+    ['/', 'page'],
+    ['/about/', 'page'],
+    ['/about', 'redirect', '/about/'],
+    ['/about/index.html?from=nav', 'redirect', '/about/?from=nav'],
+    ['/about//?from=nav', 'redirect', '/about/?from=nav'],
+    ['/%61bout/?from=a%2Fb', 'redirect', '/about/?from=a%2Fb'],
+    ['/index.html?from=nav', 'redirect', '/?from=nav'],
+    ['/About/', 'not-found'],
+    ['/missing/', 'not-found'],
+  ];
+  for (const [requestTarget, expectedKind, expectedLocation] of resolutions) {
     const result = resolveRoute(manifest, requestTarget);
-    assert.equal(result.kind, 'redirect', requestTarget);
-    assert.equal(result.location, '/about/?from=nav', requestTarget);
+    assert.equal(result.kind, expectedKind, requestTarget);
+    if (expectedLocation) assert.equal(result.location, expectedLocation, requestTarget);
   }
-  assert.equal(resolveRoute(manifest, '/index.html?from=nav').location, '/?from=nav');
-  assert.equal(resolveRoute(manifest, '/About/').kind, 'not-found');
 
   const unsafePaths = [
     ['/a%2Fb/', /Unsafe route path segment/],
+    ['/a%2fb/', /Unsafe route path segment/],
     ['/a%5Cb/', /Unsafe route path segment/],
+    ['/a%5cb/', /Unsafe route path segment/],
+    [String.raw`/a\b/`, /Unsafe route path segment/],
+    ['/./about/', /Unsafe route path segment/],
+    ['/../about/', /Unsafe route path segment/],
+    ['/%2e/about/', /Unsafe route path segment/],
+    ['/%2E%2e/about/', /Unsafe route path segment/],
+    ['/a%00/', /Unsafe route path segment/],
+    ['/a%1F/', /Unsafe route path segment/],
+    ['/a%7F/', /Unsafe route path segment/],
     ['/%2e%2e/private/', /Unsafe route path segment/],
     ['/%ZZ/', /Malformed percent escape/],
     ['//example.com/', /single slash/],
@@ -490,11 +524,27 @@ test('serves pages, redirects, assets, 404s, and method errors from the shared m
   const address = server.address();
   assert.ok(address && typeof address === 'object');
   const base = `http://127.0.0.1:${address.port}`;
+  const requestRawPath = (requestPath) => new Promise((resolve, reject) => {
+    const request = httpRequest({ hostname: '127.0.0.1', port: address.port, path: requestPath }, (response) => {
+      const chunks = [];
+      response.on('data', (chunk) => chunks.push(chunk));
+      response.once('end', () => resolve({
+        statusCode: response.statusCode,
+        body: Buffer.concat(chunks).toString('utf8'),
+      }));
+    });
+    request.once('error', reject);
+    request.end();
+  });
 
   const home = await fetch(`${base}/`);
   assert.equal(home.status, 200);
   const homeBody = await home.text();
   assert.match(homeBody, /<h1>Home page<\/h1>/);
+
+  const encodedDevClient = await requestRawPath('/%5F%5Fvjsrouter/client.js');
+  assert.equal(encodedDevClient.statusCode, 200, 'percent-encoded unreserved characters must resolve consistently for dev endpoints');
+  assert.match(encodedDevClient.body, /new EventSource/);
 
   const head = await fetch(`${base}/`, { method: 'HEAD' });
   assert.equal(head.status, 200);
@@ -504,17 +554,9 @@ test('serves pages, redirects, assets, 404s, and method errors from the shared m
   const badPath = await fetch(`${base}/bad%2Fsegment/`);
   assert.equal(badPath.status, 400);
 
-  const requestRawPath = (requestPath) => new Promise((resolve, reject) => {
-    const request = httpRequest({ hostname: '127.0.0.1', port: address.port, path: requestPath }, (response) => {
-      response.resume();
-      response.once('end', () => resolve(response.statusCode));
-    });
-    request.once('error', reject);
-    request.end();
-  });
-  assert.equal(await requestRawPath('/%2e%2e/assets/site.css'), 400,
+  assert.equal((await requestRawPath('/%2e%2e/assets/site.css')).statusCode, 400,
     'encoded dot segments must be rejected before URL normalization can route them to an asset');
-  assert.equal(await requestRawPath('/%2e%2e/__vjsrouter/client.js'), 400,
+  assert.equal((await requestRawPath('/%2e%2e/__vjsrouter/client.js')).statusCode, 400,
     'encoded dot segments must not alias the development client endpoint');
 
   const redirect = await fetch(`${base}/about?from=nav`, { redirect: 'manual' });
@@ -529,6 +571,12 @@ test('serves pages, redirects, assets, 404s, and method errors from the shared m
   assert.equal(asset.status, 200);
   assert.equal(asset.headers.get('content-type'), 'text/css; charset=utf-8');
   assert.equal(await asset.text(), 'body { color: #123; }');
+
+  const percentEncodedAsset = await requestRawPath('/assets/%73ite.css');
+  assert.equal(percentEncodedAsset.statusCode, 200, 'percent-encoded unreserved path characters must resolve to the same asset');
+  assert.equal(percentEncodedAsset.body, 'body { color: #123; }');
+  assert.equal((await fetch(`${base}/assets/site.css/`)).status, 404,
+    'a trailing slash must not turn an asset URL into an exact file match');
 
   const missing = await fetch(`${base}/missing/`);
   assert.equal(missing.status, 404);

@@ -4,7 +4,10 @@ import type { RouteEntry, SiteManifest } from '../types.ts';
 const internalOrigin = 'http://vjs-router.invalid';
 
 export interface NormalizedRequestPath {
+  /** Canonical page-route pathname (non-root routes end in a slash). */
   readonly pathname: string;
+  /** Canonicalized path for an exact public-asset match; preserves a trailing slash. */
+  readonly assetPathname: string;
   readonly search: string;
   readonly hash: string;
   readonly needsRedirect: boolean;
@@ -19,14 +22,6 @@ export function normalizeRequestPath(requestTarget: string): NormalizedRequestPa
   if (!requestTarget.startsWith('/') || requestTarget.startsWith('//')) {
     throw new UserError('Expected a request path beginning with a single slash.');
   }
-
-  let url: URL;
-  try {
-    url = new URL(requestTarget, internalOrigin);
-  } catch (error) {
-    throw new UserError('The request path is not a valid URL.', { cause: error });
-  }
-  if (url.origin !== internalOrigin) throw new UserError('Cross-origin request paths are not valid routes.');
 
   const rawPath = requestTarget.split(/[?#]/, 1)[0] ?? '/';
   const segments: string[] = [];
@@ -46,13 +41,26 @@ export function normalizeRequestPath(requestTarget: string): NormalizedRequestPa
     segments.push(segment);
   }
 
-  if (segments.at(-1) === 'index.html') segments.pop();
-  const pathname = segments.length === 0
+  let url: URL;
+  try {
+    url = new URL(requestTarget, internalOrigin);
+  } catch (error) {
+    throw new UserError('The request path is not a valid URL.', { cause: error });
+  }
+  if (url.origin !== internalOrigin) throw new UserError('Cross-origin request paths are not valid routes.');
+
+  const encodedSegments = segments.map(encodeURIComponent);
+  const assetPathname = encodedSegments.length === 0
     ? '/'
-    : `/${segments.map(encodeURIComponent).join('/')}/`;
+    : `/${encodedSegments.join('/')}${rawPath.endsWith('/') ? '/' : ''}`;
+  const routeSegments = segments.at(-1) === 'index.html' ? segments.slice(0, -1) : segments;
+  const pathname = routeSegments.length === 0
+    ? '/'
+    : `/${routeSegments.map(encodeURIComponent).join('/')}/`;
 
   return {
     pathname,
+    assetPathname,
     search: url.search,
     hash: url.hash,
     needsRedirect: rawPath !== pathname,

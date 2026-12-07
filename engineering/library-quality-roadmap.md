@@ -29,6 +29,8 @@ The current implementation already has a substantial vertical slice: a shared ro
 
 The latest verified baseline is 34 Node tests, type checking, example-site check/build, and a production dependency audit. Recent regression fixes validate the original HTTP request target before URL parser normalization and prevent throwing watcher observers from wedging future refreshes. These are good foundations, not proof that every edge case is solved.
 
+Phase 0 has begun: the first executable request-path matrix is recorded in [`path-contract-matrix.md`](path-contract-matrix.md), with table-driven normalization/resolution cases mirrored in the product tests. It is an initial route/asset boundary inventory, not yet a complete inventory of filesystem, build, watcher, or HTTP lifecycle behavior.
+
 Some important risks are already visible in the implementation and should guide—not predetermine—the phases below:
 
 - Route resolution currently scans the route array for each request; output-collision detection also compares many output pairs. Measure both at larger route counts before choosing indexes or algorithms.

@@ -10,7 +10,6 @@ import { normalizeRequestPath, resolveRoute } from '../routes/resolve.ts';
 import type { DevSiteState } from './watch.ts';
 import type { AssetEntry } from '../types.ts';
 
-const origin = 'http://vjs-router.invalid';
 const devClientPath = '/__vjsrouter/client.js';
 const devEventsPath = '/__vjsrouter/events';
 function devClient(version: number, basePath: string): string {
@@ -101,38 +100,27 @@ async function handleRequest(
     return;
   }
 
-  let url: URL;
+  // Normalize from the original request target before any server-side URL
+  // interpretation can alias an unsafe path to a page, asset, or dev endpoint.
+  let normalizedRequestPath: ReturnType<typeof normalizeRequestPath>;
   try {
-    url = new URL(requestTarget, origin);
-  } catch {
-    send(response, 400, 'Bad request', 'text/plain; charset=utf-8', headOnly);
-    return;
-  }
-  if (!requestTarget.startsWith('/') || requestTarget.startsWith('//') || url.origin !== origin) {
-    send(response, 400, 'Bad request', 'text/plain; charset=utf-8', headOnly);
-    return;
-  }
-
-  // Validate the original request target before URL parsing can normalize encoded
-  // dot segments. Otherwise an unsafe path could be rewritten to a valid asset
-  // or development endpoint before route resolution gets a chance to reject it.
-  try {
-    normalizeRequestPath(requestTarget);
+    normalizedRequestPath = normalizeRequestPath(requestTarget);
   } catch (error) {
     send(response, 400, error instanceof UserError ? error.message : 'Bad request', 'text/plain; charset=utf-8', headOnly);
     return;
   }
+  const searchParams = new URLSearchParams(normalizedRequestPath.search);
 
-  if (url.pathname === prefixBasePath(state.basePath, devClientPath)) {
+  if (normalizedRequestPath.assetPathname === prefixBasePath(state.basePath, devClientPath)) {
     response.setHeader('cache-control', 'no-store');
-    const requestedVersion = Number(url.searchParams.get('v'));
+    const requestedVersion = Number(searchParams.get('v'));
     const clientVersion = Number.isSafeInteger(requestedVersion) && requestedVersion >= 0
       ? requestedVersion
       : state.version;
     send(response, 200, devClient(clientVersion, state.basePath), 'text/javascript; charset=utf-8', headOnly);
     return;
   }
-  if (url.pathname === prefixBasePath(state.basePath, devEventsPath)) {
+  if (normalizedRequestPath.assetPathname === prefixBasePath(state.basePath, devEventsPath)) {
     if (method !== 'GET') {
       response.writeHead(405, { allow: 'GET' });
       response.end();
@@ -161,7 +149,7 @@ async function handleRequest(
     });
     eventClients.add(response);
     eventHeartbeats.set(response, heartbeat);
-    if (url.searchParams.get('version') !== String(state.version)) {
+    if (searchParams.get('version') !== String(state.version)) {
       response.write(`event: update\ndata: ${state.version}\n\n`);
     }
     return;
@@ -174,7 +162,7 @@ async function handleRequest(
   }
 
   const manifest = state.manifest;
-  const asset = manifest.assets.find((candidate) => candidate.urlPath === url.pathname);
+  const asset = manifest.assets.find((candidate) => candidate.urlPath === normalizedRequestPath.assetPathname);
   if (asset) {
     try {
       await sendAsset(manifest.publicDirectory, asset, manifest.basePath, response, headOnly);

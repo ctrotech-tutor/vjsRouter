@@ -37,7 +37,7 @@ This is not initially for teams that need authentication, a database, server act
 2. A small, documented default project structure.
 3. File-to-URL routing for concrete HTML pages, including a root page and a not-found page.
 4. A local server that handles direct requests and refreshes consistently with the production output.
-5. Static output with configurable source and output directories and a documented base path.
+5. Static output with configurable source and output directories, plus an optional documented base path for deployment below a host root.
 6. One shared-layout mechanism, selected after a small prototype verifies that it is understandable and preserves valid HTML.
 7. Helpful diagnostics for duplicate routes, missing pages, invalid configuration, and output conflicts.
 
@@ -71,7 +71,7 @@ Do not build a general-purpose templating language in the first release.
 
 An isolated spike has tested comment-based `head` and `content` slots with full HTML documents. It passes ten focused tests and a CLI smoke test. The current candidate is one optional project-wide `src/pages/_layout.html`, with no per-page selection or nested layouts in the first release. This remains provisional until the full-document and serialization trade-offs are validated. See [the layout composition spike](layout-composition-spike.md) and its runnable experiment under `experiments/layout-composition/`.
 
-The first route-contract proposal maps `index.html` files in `src/pages/` to slash-terminated URLs and matching output directories. It excludes dynamic routes and requires lower-case ASCII kebab-case folders for portability. The current vertical slice uses one manifest for the local server and static build; eleven product tests cover the initial behavior. A Python built-in static-server smoke test confirms directory-index output and redirects, but a real deployment host and its custom-404 behavior remain unverified. The dev server also has no file watcher yet. See [the proposed route contract](route-contract.md) and `experiments/route-contract/`.
+The first route-contract proposal maps `index.html` files in `src/pages/` to slash-terminated URLs and matching output directories. It excludes dynamic routes and requires lower-case ASCII kebab-case folders for portability. The current vertical slice uses one manifest for the local server and static build; eighteen product tests cover route and URL validation, directory and base-path configuration, layout composition, builds, server behavior, and automatic dev-server refresh after file changes. A Python built-in static-server smoke test confirms directory-index output and redirects, but a real deployment host and its custom-404 behavior remain unverified. The dev watcher depends on filesystem notifications and reloads open pages through a development-only same-origin script and EventSource connection; a page’s Content Security Policy must allow both. See the [proposed route contract](route-contract.md), [configuration contract](configuration-contract.md), [base-path contract](base-path-contract.md), and `experiments/route-contract/`.
 
 ## Reliability and performance bar
 
@@ -85,7 +85,7 @@ The first route-contract proposal maps `index.html` files in `src/pages/` to sla
 ## Implementation and package direction
 
 - Implement in TypeScript and publish compiled JavaScript for Node.js; do not require TypeScript in users’ projects.
-- Target a supported Node.js LTS baseline and test the declared support range in CI. Finalize the minimum version when dependency and API choices are known.
+- Target a supported Node.js LTS baseline and test the declared support range in CI. The current CI matrix checks the minimum Node.js 22.18.0 and the Node.js 24.x line; expand it when the supported range changes.
 - Start as one npm package. Keep the CLI thin and organize internals around responsibilities: configuration, route discovery/matching, HTML composition, build, local server, and optional browser code.
 - Keep the public API small. Add package exports only for APIs we intend to support; do not expose internal modules accidentally.
 - Keep generated output separate from source. Inspect the npm tarball with a dry run before publishing.
@@ -131,7 +131,7 @@ This is a starting boundary map, not a requirement to create every directory on 
 
 A new user can create a small site, understand where pages go, run it locally, build it, and deploy the output without learning a framework-specific component model. Deep links and refreshes work. The HTML output is inspectable. When something is wrong, the tool explains what happened and how to fix it.
 
-## Open decisions before scaffolding
+## Open decisions before the first release
 
 1. Is requiring complete HTML source documents a better beginner experience than also accepting body fragments?
 2. Does the parsed and serialized output preserve every construct users reasonably expect, and is formatting normalization an acceptable trade-off?

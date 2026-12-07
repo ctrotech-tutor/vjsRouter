@@ -149,6 +149,17 @@ export function validateHtmlPage(source: string, label: string): void {
   }
 }
 
+export function addDevClientScript(source: string, version: number, clientPath: string): string {
+  const document = parse(source, { sourceCodeLocationInfo: true });
+  const body = findElement(document, 'body');
+  const location = body?.sourceCodeLocation;
+  const insertionPoint = location?.endTag?.startOffset ?? location?.endOffset;
+  if (insertionPoint === undefined) throw new UserError('Could not locate the end of <body> for the development client.');
+
+  const script = `<script defer src="${clientPath}?v=${version}"></script>`;
+  return `${source.slice(0, insertionPoint)}${script}${source.slice(insertionPoint)}`;
+}
+
 export function composeLayout(layoutSource: string, pageSource: string): string {
   const layoutParts = parseDocument(layoutSource, 'Layout');
   const pageParts = parseDocument(pageSource, 'Page');

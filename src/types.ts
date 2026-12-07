@@ -11,6 +11,10 @@ export interface AssetEntry {
 }
 
 export interface SiteManifest {
+  readonly pagesDirectory: string;
+  readonly publicDirectory: string;
+  readonly outputDirectory: string;
+  readonly basePath: string;
   readonly routes: readonly RouteEntry[];
   readonly assets: readonly AssetEntry[];
   readonly layout: string | null;

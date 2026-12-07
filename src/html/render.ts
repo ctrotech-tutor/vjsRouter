@@ -5,11 +5,10 @@ import type { SiteManifest } from '../types.ts';
 import { composeLayout, validateHtmlPage } from './compose.ts';
 
 export async function renderSourcePage(
-  projectRoot: string,
   manifest: SiteManifest,
   source: string,
 ): Promise<string> {
-  const pagesDirectory = path.join(projectRoot, 'src', 'pages');
+  const pagesDirectory = manifest.pagesDirectory;
   const pagePath = path.join(pagesDirectory, source);
   let pageSource: string;
   try {
@@ -42,13 +41,13 @@ export async function renderSourcePage(
   }
 }
 
-export async function renderNotFound(projectRoot: string, manifest: SiteManifest): Promise<string> {
-  if (manifest.notFound) return renderSourcePage(projectRoot, manifest, manifest.notFound);
+export async function renderNotFound(manifest: SiteManifest): Promise<string> {
+  if (manifest.notFound) return renderSourcePage(manifest, manifest.notFound);
 
   const fallback = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Page not found</title></head><body><main><h1>Page not found</h1></main></body></html>';
   if (!manifest.layout) return fallback;
 
-  const layoutPath = path.join(projectRoot, 'src', 'pages', manifest.layout);
+  const layoutPath = path.join(manifest.pagesDirectory, manifest.layout);
   try {
     const layoutSource = await readFile(layoutPath, 'utf8');
     return composeLayout(layoutSource, fallback);

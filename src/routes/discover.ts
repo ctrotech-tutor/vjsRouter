@@ -1,6 +1,8 @@
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { UserError } from '../errors.ts';
+import { loadProjectConfig } from '../config.ts';
+import { prefixBasePath } from './paths.ts';
 import type { AssetEntry, RouteEntry, SiteManifest } from '../types.ts';
 
 const routeSegment = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -9,6 +11,7 @@ const compare = (left: string, right: string): number => left < right ? -1 : lef
 function sourcePath(segments: readonly string[], filename: string): string {
   return path.posix.join(...segments, filename);
 }
+
 
 function validateSegment(segment: string, parent: readonly string[]): void {
   if (!routeSegment.test(segment)) {
@@ -19,8 +22,7 @@ function validateSegment(segment: string, parent: readonly string[]): void {
   }
 }
 
-async function scanPages(root: string): Promise<Pick<SiteManifest, 'routes' | 'layout' | 'notFound'>> {
-  const pagesDirectory = path.join(root, 'src', 'pages');
+async function scanPages(pagesDirectory: string, basePath: string): Promise<Pick<SiteManifest, 'routes' | 'layout' | 'notFound'>> {
   const routes: RouteEntry[] = [];
   let layout: string | null = null;
   let notFound: string | null = null;
@@ -31,7 +33,7 @@ async function scanPages(root: string): Promise<Pick<SiteManifest, 'routes' | 'l
       entries = await readdir(directory, { withFileTypes: true });
     } catch (error) {
       if (segments.length === 0 && (error as NodeJS.ErrnoException).code === 'ENOENT') {
-        throw new UserError(`Pages directory not found: ${pagesDirectory}. Create src/pages/index.html to get started.`);
+        throw new UserError(`Pages directory not found: ${pagesDirectory}. Create ${path.join(pagesDirectory, 'index.html')} to get started.`);
       }
       throw error;
     }
@@ -57,7 +59,7 @@ async function scanPages(root: string): Promise<Pick<SiteManifest, 'routes' | 'l
 
       if (entry.name === 'index.html') {
         const pathname = segments.length === 0 ? '/' : `/${segments.join('/')}/`;
-        routes.push({ pathname, source: relativePath, output: sourcePath(segments, 'index.html') });
+        routes.push({ pathname: prefixBasePath(basePath, pathname), source: relativePath, output: sourcePath(segments, 'index.html') });
         continue;
       }
 
@@ -78,7 +80,7 @@ async function scanPages(root: string): Promise<Pick<SiteManifest, 'routes' | 'l
   }
 
   await visit(pagesDirectory, []);
-  if (!routes.some((route) => route.pathname === '/')) {
+  if (!routes.some((route) => route.output === 'index.html')) {
     throw new UserError(`Missing root page: ${path.join(pagesDirectory, 'index.html')}.`);
   }
 
@@ -86,8 +88,7 @@ async function scanPages(root: string): Promise<Pick<SiteManifest, 'routes' | 'l
   return { routes, layout, notFound };
 }
 
-async function scanPublic(root: string): Promise<AssetEntry[]> {
-  const publicDirectory = path.join(root, 'public');
+async function scanPublic(publicDirectory: string, basePath: string): Promise<AssetEntry[]> {
   const assets: AssetEntry[] = [];
 
   async function visit(directory: string, segments: readonly string[]): Promise<void> {
@@ -114,7 +115,7 @@ async function scanPublic(root: string): Promise<AssetEntry[]> {
         throw new UserError(`Unsupported filesystem entry in public/: ${relativePath}.`);
       }
 
-      const urlPath = `/${[...segments, entry.name].map(encodeURIComponent).join('/')}`;
+      const urlPath = prefixBasePath(basePath, `/${[...segments, entry.name].map(encodeURIComponent).join('/')}`);
       assets.push({ urlPath, source: relativePath, output: relativePath });
     }
   }
@@ -125,7 +126,17 @@ async function scanPublic(root: string): Promise<AssetEntry[]> {
 }
 
 export async function discoverSite(projectRoot: string): Promise<SiteManifest> {
-  const root = path.resolve(projectRoot);
-  const [pages, assets] = await Promise.all([scanPages(root), scanPublic(root)]);
-  return { ...pages, assets };
+  const config = await loadProjectConfig(projectRoot);
+  const [pages, assets] = await Promise.all([
+    scanPages(config.pagesPath, config.basePath),
+    scanPublic(config.publicPath, config.basePath),
+  ]);
+  return {
+    pagesDirectory: config.pagesPath,
+    publicDirectory: config.publicPath,
+    outputDirectory: config.outputPath,
+    basePath: config.basePath,
+    ...pages,
+    assets,
+  };
 }

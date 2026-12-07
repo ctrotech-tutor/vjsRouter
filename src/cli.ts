@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import path from 'node:path';
+import { readFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import { buildSite, checkSite } from './build/build.ts';
 import { startDevServer } from './dev-server/server.ts';
@@ -13,6 +14,10 @@ Commands:
   build    Write a static site to dist/
   check    Validate routes and page composition
   help     Show this message
+
+Options:
+  -h, --help      Show this message
+  -v, --version   Show the package version
 `;
 
 function readPort(): number {
@@ -68,6 +73,21 @@ async function main(): Promise<void> {
   const [command, ...extra] = process.argv.slice(2);
   if (!command || command === 'help' || command === '--help' || command === '-h') {
     process.stdout.write(help);
+    return;
+  }
+  if (command === '--version' || command === '-v' || command === 'version') {
+    if (extra.length > 0) throw new UserError(`Unexpected argument: ${extra[0]}.\n\n${help}`);
+    let packageManifest: unknown;
+    try {
+      packageManifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+    } catch (error) {
+      throw new UserError(`Could not read the package version: ${error instanceof Error ? error.message : String(error)}.`, { cause: error });
+    }
+    if (typeof packageManifest !== 'object' || packageManifest === null ||
+      !('version' in packageManifest) || typeof packageManifest.version !== 'string') {
+      throw new UserError('Could not determine the package version from package.json.');
+    }
+    console.log(`vjsrouter ${packageManifest.version}`);
     return;
   }
   if (extra.length > 0) throw new UserError(`Unexpected argument: ${extra[0]}.\n\n${help}`);

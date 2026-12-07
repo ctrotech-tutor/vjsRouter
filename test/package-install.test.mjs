@@ -78,6 +78,12 @@ test('packed package installs in an isolated consumer and its CLI checks and bui
     'utf8',
   ));
   assert.equal(installedManifest.bin.vjsrouter, './lib/cli.js');
+  for (const versionCommand of ['--version', '-v', 'version']) {
+    const versionOutput = runNpm([
+      'exec', '--prefix', consumerDirectory, '--', 'vjsrouter', versionCommand,
+    ], { cwd: consumerDirectory });
+    assert.equal(versionOutput.trim(), `vjsrouter ${installedManifest.version}`);
+  }
 
   const pagesDirectory = path.join(consumerDirectory, 'src', 'pages');
   await mkdir(pagesDirectory, { recursive: true });

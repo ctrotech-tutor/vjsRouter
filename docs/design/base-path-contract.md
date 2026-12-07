@@ -17,8 +17,9 @@ A static site may be published below a host path, such as `https://example.test/
 - The root route becomes `/docs/`; `/docs/about/` maps to the same `about/index.html` build output as before.
 - Dev requests and assets are served beneath the configured prefix. Requests outside it do not alias into the site.
 - Canonical redirects stay within the prefix and keep their query string.
-- Root-relative local URLs in HTML URL attributes are prefixed. This includes `href`, `src`, `action`, `formaction`, `poster`, `cite`, `data`, `background`, `manifest`, and `xlink:href`. `srcset` and `imagesrcset` candidates are handled individually.
-- Root-relative CSS `url(...)` and `@import` references are prefixed in inline styles, `<style>` blocks, and public `.css` files.
+- Root-relative local URLs in HTML URL attributes are prefixed. This includes `href`, `src`, `action`, `formaction`, `poster`, `cite`, `data`, `background`, `manifest`, and `xlink:href` (including SVG namespaced source attributes). `srcset` and `imagesrcset` candidates are handled individually.
+- Root-relative CSS `url(...)` and `@import` references are prefixed in inline styles, `<style>` blocks, and public `.css` files. CSS `url()` function names are matched case-insensitively, including nested functions such as `image-set()`.
+- A path already beneath the prefix is not prefixed twice. The exact mount path is normalized with a trailing slash (`/manual` becomes `/manual/`); similarly named paths outside the prefix boundary (`/manualish`) are ordinary root-relative paths and become `/manual/manualish`. Query strings and fragments are retained.
 - URLs that are already under the prefix, relative URLs, fragments, `data:` URLs, absolute URLs, and protocol-relative URLs are left alone.
 - The dev-only reload script and event stream are also mounted under the prefix; production HTML and assets contain no reload client.
 
@@ -33,8 +34,11 @@ A static host still needs to map requests beneath that path to the built files a
 ## Acceptance cases
 
 - Root and nested pages, assets, redirects, and dev-only endpoints use the prefix consistently.
-- Root-relative HTML URLs, `srcset` and `imagesrcset` candidates, inline CSS, style blocks, and public stylesheet URLs are prefixed; external, already-prefixed, fragment, data, and relative URLs are unchanged.
-- CSS and HTML source outside the modified URL value remain byte-for-byte unchanged.
+- Root-relative HTML URLs, every documented URL attribute (including SVG `xlink:href`), `srcset` and `imagesrcset` candidates, inline CSS, style blocks, and public stylesheet URLs are prefixed; external, already-prefixed, fragment, data, and relative URLs are unchanged.
+- Prefix matching respects path boundaries, preserves query strings and fragments, and does not duplicate a prefix.
+- CSS URL functions are handled in declarations, nested functions, and imports regardless of the function-name casing; comments and CSS strings are not treated as URLs.
+- URL-shaped text inside scripts, `srcdoc`, meta refresh, and ordinary text is not rewritten.
+- CSS and HTML source outside the modified URL value remain byte-for-byte unchanged; malformed CSS fails with a `basePath` processing diagnostic.
 - Invalid base paths fail configuration validation with a message naming `basePath`.
 - A build at `/` stays byte-identical to the existing default behavior.
 - Build and dev agree on the same prefixed URL map while writing the same relative file tree.

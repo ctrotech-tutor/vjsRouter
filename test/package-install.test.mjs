@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { access, cp, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -37,12 +37,19 @@ test('packed package installs in an isolated consumer and its CLI checks and bui
   t.after(() => rm(temporaryRoot, { recursive: true, force: true }));
 
   const packDirectory = path.join(temporaryRoot, 'pack');
+  const packageSourceDirectory = path.join(temporaryRoot, 'source');
   const consumerDirectory = path.join(temporaryRoot, 'consumer');
   await mkdir(packDirectory);
+  await mkdir(packageSourceDirectory);
   await mkdir(consumerDirectory);
 
+  for (const entry of ['README.md', 'docs', 'node_modules', 'package-lock.json', 'package.json', 'scripts', 'src', 'tsconfig.json']) {
+    await cp(path.join(repositoryRoot, entry), path.join(packageSourceDirectory, entry), { recursive: true });
+  }
+  await assert.rejects(access(path.join(packageSourceDirectory, 'lib')), { code: 'ENOENT' });
+
   const packOutput = runNpm(['pack', '--json', '--pack-destination', packDirectory], {
-    cwd: repositoryRoot,
+    cwd: packageSourceDirectory,
   });
   const [packed] = JSON.parse(packOutput);
   assert.ok(packed?.filename, 'npm pack should report the generated tarball filename.');
@@ -71,6 +78,12 @@ test('packed package installs in an isolated consumer and its CLI checks and bui
     'utf8',
   ));
   assert.equal(installedManifest.bin.vjsrouter, './lib/cli.js');
+  for (const versionCommand of ['--version', '-v', 'version']) {
+    const versionOutput = runNpm([
+      'exec', '--prefix', consumerDirectory, '--', 'vjsrouter', versionCommand,
+    ], { cwd: consumerDirectory });
+    assert.equal(versionOutput.trim(), `vjsrouter ${installedManifest.version}`);
+  }
 
   const pagesDirectory = path.join(consumerDirectory, 'src', 'pages');
   await mkdir(pagesDirectory, { recursive: true });

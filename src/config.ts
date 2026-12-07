@@ -142,7 +142,8 @@ export async function loadProjectConfig(projectDirectory: string): Promise<Resol
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(source);
+    const json = source.charCodeAt(0) === 0xFEFF ? source.slice(1) : source;
+    parsed = JSON.parse(json);
   } catch (error) {
     throw new UserError(`Could not parse ${configFilename}: ${error instanceof Error ? error.message : String(error)}.`, { cause: error });
   }

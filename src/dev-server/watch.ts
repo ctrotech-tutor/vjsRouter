@@ -28,7 +28,18 @@ export class DevSiteState {
     this.basePath = basePath;
     this.error = error;
     this.version++;
-    for (const listener of this.listeners) listener();
+
+    const listenerErrors: unknown[] = [];
+    for (const listener of this.listeners) {
+      try {
+        listener();
+      } catch (error) {
+        listenerErrors.push(error);
+      }
+    }
+    if (listenerErrors.length > 0) {
+      throw new AggregateError(listenerErrors, 'One or more development-state listeners failed.');
+    }
   }
 }
 
@@ -68,12 +79,22 @@ export async function startSiteWatcher(projectRoot: string, options: SiteWatcher
   let refreshAgain = false;
   let closed = false;
 
+  const reportError = (message: string): void => {
+    try {
+      options.onError?.(message);
+    } catch (error) {
+      console.error(`Development watcher error callback failed: ${describeError(error)}`);
+    }
+  };
+
   const scheduleRefresh = (): void => {
     if (closed) return;
     if (timer) clearTimeout(timer);
     timer = setTimeout(() => {
       timer = undefined;
-      void refresh();
+      void refresh().catch((error: unknown) => {
+        reportError(`Could not refresh the project: ${describeError(error)}`);
+      });
     }, debounceMs);
     timer.unref();
   };
@@ -103,14 +124,14 @@ export async function startSiteWatcher(projectRoot: string, options: SiteWatcher
         }
       });
       watcher.on('error', (error) => {
-        options.onError?.(`Stopped watching ${path.relative(root, directory) || '.'}: ${error.message}`);
+        reportError(`Stopped watching ${path.relative(root, directory) || '.'}: ${error.message}`);
         watcher.close();
         if (watchers.get(directory)?.watcher === watcher) watchers.delete(directory);
         scheduleRefresh();
       });
       watchers.set(directory, { watcher, recursive });
     } catch (error) {
-      options.onError?.(`Could not watch ${path.relative(root, directory) || '.'}: ${describeError(error)}`);
+      reportError(`Could not watch ${path.relative(root, directory) || '.'}: ${describeError(error)}`);
     }
   };
 
@@ -135,7 +156,7 @@ export async function startSiteWatcher(projectRoot: string, options: SiteWatcher
         if (watchers.has(directory)) active.add(directory);
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-          options.onError?.(`Could not inspect ${path.relative(root, directory) || '.'}: ${describeError(error)}`);
+          reportError(`Could not inspect ${path.relative(root, directory) || '.'}: ${describeError(error)}`);
         }
       }
     }
@@ -156,31 +177,43 @@ export async function startSiteWatcher(projectRoot: string, options: SiteWatcher
     }
 
     refreshRunning = true;
-    do {
-      refreshAgain = false;
-      let nextManifest = state.manifest;
-      let nextBasePath = state.basePath;
-      let nextError: string | null = null;
-      try {
-        nextManifest = await checkSite(root);
-        nextBasePath = nextManifest.basePath;
-        watchedDirectories = [nextManifest.pagesDirectory, nextManifest.publicDirectory];
-      } catch (error) {
-        nextError = describeError(error);
+    try {
+      do {
+        refreshAgain = false;
+        let nextManifest = state.manifest;
+        let nextBasePath = state.basePath;
+        let nextError: string | null = null;
         try {
-          const candidate = await loadProjectConfig(root);
-          nextBasePath = candidate.basePath;
-          watchedDirectories = [candidate.pagesPath, candidate.publicPath];
-        } catch {
-          // Keep watching the last known paths so fixing the config can recover the server.
+          nextManifest = await checkSite(root);
+          nextBasePath = nextManifest.basePath;
+          watchedDirectories = [nextManifest.pagesDirectory, nextManifest.publicDirectory];
+        } catch (error) {
+          nextError = describeError(error);
+          try {
+            const candidate = await loadProjectConfig(root);
+            nextBasePath = candidate.basePath;
+            watchedDirectories = [candidate.pagesPath, candidate.publicPath];
+          } catch {
+            // Keep watching the last known paths so fixing the config can recover the server.
+          }
+          state.error = nextError;
         }
-        state.error = nextError;
-      }
-      await ensureDirectoryWatchers();
-      state.update(nextManifest, nextError, nextBasePath);
-      options.onUpdate?.(state);
-    } while (refreshAgain && !closed);
-    refreshRunning = false;
+        await ensureDirectoryWatchers();
+        try {
+          state.update(nextManifest, nextError, nextBasePath);
+        } catch (error) {
+          reportError(`A development-state subscriber failed: ${describeError(error)}`);
+        }
+        try {
+          options.onUpdate?.(state);
+        } catch (error) {
+          reportError(`The project-update callback failed: ${describeError(error)}`);
+        }
+      } while (refreshAgain && !closed);
+    } finally {
+      refreshRunning = false;
+      if (refreshAgain && !closed) scheduleRefresh();
+    }
   };
 
   await ensureDirectoryWatchers();

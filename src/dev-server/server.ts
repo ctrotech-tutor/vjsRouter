@@ -6,7 +6,7 @@ import { addDevClientScript } from '../html/compose.ts';
 import { renderNotFound, renderSourcePage } from '../html/render.ts';
 import { rewriteCssUrls, rewriteHtmlUrls } from '../html/urls.ts';
 import { prefixBasePath } from '../routes/paths.ts';
-import { resolveRoute } from '../routes/resolve.ts';
+import { normalizeRequestPath, resolveRoute } from '../routes/resolve.ts';
 import type { DevSiteState } from './watch.ts';
 import type { AssetEntry } from '../types.ts';
 
@@ -110,6 +110,16 @@ async function handleRequest(
   }
   if (!requestTarget.startsWith('/') || requestTarget.startsWith('//') || url.origin !== origin) {
     send(response, 400, 'Bad request', 'text/plain; charset=utf-8', headOnly);
+    return;
+  }
+
+  // Validate the original request target before URL parsing can normalize encoded
+  // dot segments. Otherwise an unsafe path could be rewritten to a valid asset
+  // or development endpoint before route resolution gets a chance to reject it.
+  try {
+    normalizeRequestPath(requestTarget);
+  } catch (error) {
+    send(response, 400, error instanceof UserError ? error.message : 'Bad request', 'text/plain; charset=utf-8', headOnly);
     return;
   }
 

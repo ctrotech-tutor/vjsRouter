@@ -12,11 +12,10 @@ This guide builds a small multi-page site from complete HTML documents. Pages wo
 
 ## Build and install the local package
 
-In the cloned vjsRouter repository, compile the CLI and pack the files that a consumer installs:
+In the cloned vjsRouter repository, install the development dependencies and pack the files that a consumer installs. The `prepack` lifecycle builds the CLI before creating the tarball, so a separate `npm run build:tool` step is not required:
 
 ```sh
 npm ci
-npm run build:tool
 mkdir -p ../vjsrouter-package
 npm pack --pack-destination ../vjsrouter-package
 ```
@@ -37,6 +36,8 @@ Add scripts to the site's `package.json` so the commands are easy to remember:
 ```sh
 npm pkg set "scripts.dev=vjsrouter dev" "scripts.check=vjsrouter check" "scripts.build=vjsrouter build"
 ```
+
+To confirm which local package version the site resolves, run `npm exec -- vjsrouter --version` from the site directory.
 
 The resulting workspace has three sibling directories:
 

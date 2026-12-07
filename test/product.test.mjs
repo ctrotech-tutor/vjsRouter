@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { request as httpRequest } from 'node:http';
 import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -183,6 +184,16 @@ test('configures source, public, and output directories across checks, builds, a
     watcher.close();
     await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }
+});
+
+test('accepts a UTF-8 BOM in a Windows-authored project configuration file', async (t) => {
+  const root = await makeProject(t);
+  const configPath = path.join(root, 'vjsrouter.config.json');
+  await writeFile(configPath, `\uFEFF${JSON.stringify({ basePath: '/docs' })}`, 'utf8');
+
+  const manifest = await checkSite(root);
+  assert.equal(manifest.basePath, '/docs/');
+  assert.equal(manifest.routes.find((route) => route.source === 'index.html')?.pathname, '/docs/');
 });
 
 test('rejects invalid project configuration rather than silently using defaults', async (t) => {
@@ -493,6 +504,19 @@ test('serves pages, redirects, assets, 404s, and method errors from the shared m
   const badPath = await fetch(`${base}/bad%2Fsegment/`);
   assert.equal(badPath.status, 400);
 
+  const requestRawPath = (requestPath) => new Promise((resolve, reject) => {
+    const request = httpRequest({ hostname: '127.0.0.1', port: address.port, path: requestPath }, (response) => {
+      response.resume();
+      response.once('end', () => resolve(response.statusCode));
+    });
+    request.once('error', reject);
+    request.end();
+  });
+  assert.equal(await requestRawPath('/%2e%2e/assets/site.css'), 400,
+    'encoded dot segments must be rejected before URL normalization can route them to an asset');
+  assert.equal(await requestRawPath('/%2e%2e/__vjsrouter/client.js'), 400,
+    'encoded dot segments must not alias the development client endpoint');
+
   const redirect = await fetch(`${base}/about?from=nav`, { redirect: 'manual' });
   assert.equal(redirect.status, 308);
   assert.equal(redirect.headers.get('location'), '/about/?from=nav');
@@ -512,6 +536,58 @@ test('serves pages, redirects, assets, 404s, and method errors from the shared m
 
   const post = await fetch(`${base}/`, { method: 'POST' });
   assert.equal(post.status, 405);
+});
+
+test('development state notifies every subscriber even when one throws', async (t) => {
+  const root = await makeProject(t);
+  const state = new DevSiteState(await checkSite(root));
+  let laterSubscriberCalled = false;
+  state.subscribe(() => { throw new Error('subscriber failed'); });
+  state.subscribe(() => { laterSubscriberCalled = true; });
+
+  assert.throws(() => state.update(state.manifest, null), AggregateError);
+  assert.equal(state.version, 1);
+  assert.equal(laterSubscriberCalled, true);
+});
+
+test('watcher isolates callback failures and continues processing later changes', async (t) => {
+  const root = await makeProject(t);
+  let updateCallbacks = 0;
+  let resolveFirstCallbackError;
+  const firstCallbackError = new Promise((resolve) => { resolveFirstCallbackError = resolve; });
+  let resolveSecondUpdate;
+  const secondUpdate = new Promise((resolve) => { resolveSecondUpdate = resolve; });
+  const watcherErrors = [];
+  const watcher = await startSiteWatcher(root, {
+    debounceMs: 20,
+    onUpdate: (state) => {
+      updateCallbacks++;
+      if (updateCallbacks === 1) throw new Error('consumer update callback failed');
+      if (updateCallbacks === 2) resolveSecondUpdate(state.version);
+    },
+    onError: (message) => {
+      watcherErrors.push(message);
+      if (message.includes('consumer update callback failed')) resolveFirstCallbackError(message);
+    },
+  });
+  t.after(() => watcher.close());
+  const waitWithTimeout = (promise, message) => {
+    let timeout;
+    return Promise.race([
+      promise,
+      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error(message)), 3000); }),
+    ]).finally(() => clearTimeout(timeout));
+  };
+
+  await writeFile(path.join(root, 'public', 'first-change.txt'), 'first');
+  const callbackError = await waitWithTimeout(firstCallbackError, 'Timed out waiting for callback error reporting.');
+  assert.match(callbackError, /consumer update callback failed/);
+
+  await writeFile(path.join(root, 'public', 'second-change.txt'), 'second');
+  const version = await waitWithTimeout(secondUpdate, 'Watcher stopped refreshing after callback failure.');
+  assert.ok(version >= 2);
+  assert.ok(watcher.state.manifest.assets.some(({ source }) => source === 'second-change.txt'));
+  assert.ok(watcherErrors.some((message) => message.includes('consumer update callback failed')));
 });
 
 test('dev watcher discovers new routes and pauses requests for invalid edits', async (t) => {

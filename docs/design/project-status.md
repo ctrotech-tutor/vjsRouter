@@ -1,0 +1,83 @@
+# Project status and next steps
+
+This document is the persistent handoff for the current vjsRouter scaffold: what has been implemented, what has been verified, what remains open, and what to resume next. Update it when a meaningful feature or decision lands.
+
+## Product status
+
+vjsRouter is an early, private, unreleased static-first experiment for organizing ordinary HTML pages. It is a useful vertical slice, not a stable product API. The package is currently `vjsrouter@0.1.0` with `"private": true`; no npm publish has been performed.
+
+## Implemented behavior
+
+### Routes and output
+
+- Concrete `index.html` files map to slash-terminated routes and matching directory-index output, using one discovered manifest for build and development.
+- The root page is required. Optional `_layout.html` and `404.html` files are reserved at the pages root.
+- Route directories currently use lower-case ASCII letters and digits separated by single hyphens. Malformed/unsafe request paths and unsupported page files are rejected; symlinks in page and public trees are rejected.
+- The static build emits ordinary files, copies public assets, checks output collisions, stages output before replacing the previous build, and emits a built-in 404 when no custom page exists.
+
+### Configuration and deployment paths
+
+- Optional `vjsrouter.config.json` settings: `pagesDirectory`, `publicDirectory`, `outputDirectory`, and `basePath`.
+- Defaults are `src/pages`, `public`, `dist`, and `/`. Paths are validated for overlap, protected locations, and symlink components.
+- A non-root `basePath` is normalized to a trailing slash and prefixes route and asset URLs without changing the build's relative file tree.
+- Supported root-relative HTML URL attributes include `href`, `src`, `action`, `formaction`, `poster`, `cite`, `data`, `background`, `manifest`, and `xlink:href`. `srcset` and `imagesrcset` are rewritten candidate by candidate. Root-relative CSS `url(...)` and `@import` references are handled in inline styles, `<style>` blocks, and public CSS files.
+- JavaScript-generated URLs, `srcdoc`, arbitrary text, and meta-refresh content are intentionally not rewritten. Callers must account for the base path in those cases.
+
+### Layouts and development
+
+- Pages and layouts must be complete HTML documents. One optional project-wide layout uses `<!-- vjs:head -->` and `<!-- vjs:content -->` slots; per-page/nested layouts are not implemented.
+- Page title and `lang` take precedence when supplied. Matching charset/viewport metadata is deduplicated; conflicts and duplicates are errors.
+- Parsing/serialization may normalize formatting when a layout is used. At the default root base path, no-layout page HTML is emitted byte-for-byte; configured base paths still rewrite supported URLs.
+- The development server shares the manifest, watches config/pages/public changes, serves a development-only reload client and SSE endpoint, and pauses with HTTP 503 after invalid edits until recovery. Watch behavior depends on filesystem notifications and can vary by platform/filesystem.
+
+## Verification status
+
+- Product tests: 22, run by `npm test`.
+- CI: Node.js 22.18 and 24.x on Ubuntu, macOS, and Windows. The latest merged PR (#6) passed all six matrix jobs and both configured security checks.
+- Other local gates used for recent changes: `npm run check:types`, `npm run check`, `npm run build`, `npm pack --dry-run`, `npm audit --omit=dev` (0 production vulnerabilities at last run), and `git diff --check`.
+- The isolated layout and route experiments have 18 tests between them, run separately from `npm test`; they are historical comparison spikes, not currently part of the CI test command.
+- A reference static-mount integration test verifies that a prefixed build works when a host maps the prefix to the build directory. It is not a real-provider deployment test.
+
+## Open decisions and remaining work
+
+### 1. Provider deployment verification — waiting on Vercel project access
+
+The user asked to pause Vercel while the prior account was at its free limit, then reconnected another account and authorized another attempt. Read-only project searches for `vjsrouter` and `vjs` both returned no matches. No project was created and no deployment was made. Provider-specific deep-link, canonical redirect, and custom-404 behavior remain unverified.
+
+Resume when the user supplies/selects an existing project or explicitly approves creating one. Verify the built output at both `/` and a non-root base path, including nested pages, assets, canonical slash behavior, and 404 behavior. Do not claim provider support from the reference adapter alone.
+
+### 2. Package/release readiness
+
+- Add an isolated packed-install smoke test that installs the tarball in a temporary consumer project and invokes the CLI.
+- The existing `npm pack --dry-run` inspects contents only; package installation and publishing have not been performed.
+- The package remains private. Product/package naming and release policy are undecided.
+
+### 3. Onboarding
+
+- Add a tested getting-started guide with a minimal site, route examples, layout, config, dev/build/check commands, and deployment caveats.
+- The README is still an experiment/scaffold overview rather than an end-to-end tutorial.
+
+### 4. Route policy
+
+- Decide whether to keep ASCII-only route folders or support Unicode with an explicit normalization, percent-encoding, case-collision, and cross-platform filesystem policy. Do not broaden route syntax without specifying and testing those rules.
+
+### 5. Performance and coverage
+
+- No representative large-site benchmark exists. Measure route count, file count, build duration, memory, and dev-request behavior before optimizing.
+- HTML/CSS URL rewriting is intentionally bounded and fixtures are representative rather than exhaustive HTML/browser conformance tests.
+- No browser-based tests are needed for the current no-client-router promise; add them before introducing client-side navigation.
+
+## Intentionally deferred scope
+
+Dynamic/catch-all routes, route aliases, nested/per-page layouts, client-side route interception, server rendering, API/auth/database features, component frameworks, plugins, and monorepo support are not current goals. Revisit only with a concrete product requirement and a static-generation story.
+
+## PR and merge discipline
+
+Work on the active Arena branch. Open a PR to `main` only after local gates pass and the change has a clear scope. Wait for the full CI matrix and security checks; merge only when the PR is mergeable and checks are green. Squash merge has been the established choice for the recent PRs. Do not publish the private package as part of ordinary repo changes.
+
+## Recent merged milestones
+
+- PR #3: configurable project directories, base-path support, dev watching/live reload, and cross-platform CI.
+- PR #4: reference static-mount integration test and clearer host-verification boundary.
+- PR #5: expanded layout composition coverage and documented scaffold decision.
+- PR #6: root-relative `imagesrcset` rewriting.

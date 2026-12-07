@@ -20,6 +20,7 @@ The current scaffold is a working slice, not a stable release. By default it exp
 
 ## Design status
 
+- [Current project status and next steps](docs/design/project-status.md)
 - [Initial product brief](docs/design/initial-product-brief.md)
 - [Proposed route contract](docs/design/route-contract.md)
 - [Project configuration contract](docs/design/configuration-contract.md)

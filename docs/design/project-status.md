@@ -12,7 +12,7 @@ vjsRouter is an early, private, unreleased static-first experiment for organizin
 
 - Concrete `index.html` files map to slash-terminated routes and matching directory-index output, using one discovered manifest for build and development.
 - The root page is required. Optional `_layout.html` and `404.html` files are reserved at the pages root.
-- Route directories currently use lower-case ASCII letters and digits separated by single hyphens. Malformed/unsafe request paths and unsupported page files are rejected; symlinks in page and public trees are rejected.
+- Route directories currently use lower-case ASCII letters and digits separated by single hyphens. Malformed/unsafe request paths and unsupported page files are rejected; symlinks in page and public trees are rejected. The dev server validates the original request target before URL-parser normalization and before matching assets or development endpoints, so encoded dot-segment aliases are rejected consistently.
 - The static build emits ordinary files, copies public assets, checks output collisions, stages output before replacing the previous build, and emits a built-in 404 when no custom page exists.
 
 ### Configuration and deployment paths

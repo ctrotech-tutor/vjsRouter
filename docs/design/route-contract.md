@@ -1,7 +1,7 @@
-# Proposed route and URL contract
+# Route and URL contract
 
-**Status:** Proposed; core behavior implemented in the initial vertical slice  
-**Date:** 2026-12-06
+**Status:** v0.1 route-segment policy decided; core behavior implemented in the initial vertical slice<br>
+**Decision date:** 2026-12-06
 
 ## Goal
 
@@ -25,7 +25,9 @@ In the first release, other HTML files inside `src/pages/` are errors rather tha
 
 ## Route-segment rules
 
-For v0.1, each directory below `src/pages/` must use lower-case ASCII letters and digits separated by single hyphens (`about`, `getting-started`, `v2`). Reject uppercase, spaces, dots, underscores, brackets, empty segments, and hidden directories with a message naming the path and the rule. This intentionally favors portable, predictable URLs over implicit filename-to-slug conversions. Revisit the restriction if user research shows it blocks real projects; do not silently lowercase or transliterate paths.
+**Decision for v0.1: keep route directories ASCII-only.** Each directory below `src/pages/` must use lower-case ASCII letters and digits separated by single hyphens (`about`, `getting-started`, `v2`). Reject uppercase, spaces, dots, underscores, brackets, repeated or trailing hyphens, and hidden directories with a diagnostic naming the path and rule. Unicode route folders (including NFC and NFD spellings) are rejected; the tool does not lowercase, normalize, transliterate, or silently rename route paths. This restriction applies to route directories, not to Unicode page content.
+
+The decision favors a small and portable route contract over implicit URL/filesystem transformations. Unicode slugs need explicit choices for normalization, percent-encoding, case collisions, and filesystems that normalize names differently. Supporting them without those rules risks routes that build locally but collide or behave differently on another OS or static host. Revisit only if real user projects show ASCII routes are a meaningful blocker, and then specify those rules before widening the accepted syntax.
 
 Matching is case-sensitive. The builder never forms an output path directly from an HTTP request; it matches a normalized URL against the discovered route table, then serves the known route entry. Symlinks under the page tree are rejected so route discovery cannot escape its source directory or loop.
 
@@ -51,21 +53,20 @@ Route discovery produces a deterministic manifest with, at minimum, each canonic
 
 ## Acceptance cases
 
-Before this contract becomes final, tests must cover:
+The implemented route contract is covered by tests for:
 
 - Root and nested `index.html` mapping.
 - Reserved `_layout.html` and `404.html` handling.
-- Rejection of unsupported HTML files, invalid route segments, and symlinks.
+- Rejection of unsupported HTML files, invalid route segments, Unicode (including composed and decomposed spellings), and symlinks; acceptance of valid lower-case ASCII segments.
 - Route ordering and deterministic output.
 - Root, canonical and non-canonical paths, query strings, index-file aliases, encoded separators, malformed escapes, and unknown paths.
 - Development-server redirects and 404 status codes.
 - A built directory tree that serves the expected deep links on at least one conventional static server.
 
-## Open before implementation
+## Remaining decisions
 
-1. Should the route-segment rule stay ASCII-only, or should the initial version support Unicode slugs with an explicit normalization and encoding policy?
-2. Which static host(s) will be used for the first end-to-end deployment test?
-3. Does the first public release need aliases/redirect configuration, or is the one canonical filesystem mapping sufficient?
+1. Which static host(s) will be used for the first end-to-end deployment test?
+2. Does the first public release need aliases/redirect configuration, or is the one canonical filesystem mapping sufficient?
 
 ## Related design notes
 

@@ -32,8 +32,8 @@ vjsRouter is an early, private, unreleased static-first experiment for organizin
 
 ## Verification status
 
-- Product tests: 22 existing product/integration tests, an isolated packed-install smoke test, and a getting-started example test (24 total), all run by `npm test`.
-- CI: Node.js 22.18 and 24.x on Ubuntu, macOS, and Windows. PR #8 passed all six matrix jobs and both configured security checks, including the packed-install smoke test. The getting-started guide test is part of the current unmerged work and still needs CI confirmation.
+- Product tests: 22 existing product/integration tests, a packed-install smoke test, a getting-started example test, and explicit ASCII route-policy coverage (25 total), all run by `npm test`.
+- CI: Node.js 22.18 and 24.x on Ubuntu, macOS, and Windows. PR #9 passed all six matrix jobs and both configured security checks, including the packed-install smoke test and getting-started example test.
 - Other local gates used for recent changes: `npm run check:types`, `npm run check`, `npm run build`, `npm pack --dry-run`, `npm audit --omit=dev` (0 production vulnerabilities at last run), and `git diff --check`.
 - The isolated layout and route experiments have 18 tests between them, run separately from `npm test`; they are historical comparison spikes, not currently part of the CI test command.
 - A reference static-mount integration test verifies that a prefixed build works when a host maps the prefix to the build directory. It is not a real-provider deployment test.
@@ -54,12 +54,14 @@ Resume by resolving the first-deployment `projectSettings` payload issue or usin
 
 ### 3. Onboarding
 
-- `docs/getting-started.md` now walks through the local private tarball, a complete minimal site, routes, shared layout, configuration, dev/build/check commands, and static-host caveats. Its page, layout, CSS, and config examples are assembled into temporary sites and validated/built by a Node test.
-- The guide is still pending CI confirmation in the current PR. The README links to it; keep the installation caveat explicit until a release is actually available.
+- `docs/getting-started.md` walks through the local private tarball, a complete minimal site, routes, shared layout, configuration, dev/build/check commands, and static-host caveats. Its page, layout, CSS, and config examples are assembled into temporary sites and validated/built by a Node test; the full test passed CI on Ubuntu/macOS/Windows with Node 22.18/24 in PR #9.
+- The README links to the guide. Keep its private/unreleased installation caveat explicit until a release is actually available.
 
-### 4. Route policy
+### 4. Route policy — decided for v0.1
 
-- Decide whether to keep ASCII-only route folders or support Unicode with an explicit normalization, percent-encoding, case-collision, and cross-platform filesystem policy. Do not broaden route syntax without specifying and testing those rules.
+- Keep route directories lower-case ASCII kebab-case (`about`, `getting-started`, `v2`); reject Unicode, uppercase, dots, underscores, and malformed hyphen use. Do not normalize, transliterate, or silently rename paths. This applies only to route folders; Unicode page content remains supported.
+- Rationale and the full route contract are in `docs/design/route-contract.md`; the route discovery tests cover composed and decomposed Unicode examples and accepted valid segments.
+- Revisit only if real users demonstrate this blocks meaningful projects; specify normalization, percent-encoding, case-collision, and cross-platform filesystem rules before adding Unicode.
 
 ### 5. Performance and coverage
 
@@ -83,3 +85,4 @@ Work on the active Arena branch. Open a PR to `main` only after local gates pass
 - PR #6: root-relative `imagesrcset` rewriting.
 - PR #7: project-status handoff and open-work inventory.
 - PR #8: isolated packed-package installation and CLI smoke test.
+- PR #9: tested getting-started guide, linked from the README.

@@ -1,6 +1,7 @@
 # Deployment base-path contract
 
-**Status:** Initial behavior implemented; host-specific deployment rules remain unverified  
+**Status:** Implemented with a reference static-mount smoke test; host-specific deployment rules remain unverified
+
 **Date:** 2026-12-06
 
 ## Purpose
@@ -25,7 +26,9 @@ The tool does not rewrite URL strings inside JavaScript, arbitrary text, `srcdoc
 
 ## Verification boundary
 
-The contract is defined over a built directory mounted at `basePath`. A static host still needs to map requests beneath that path to the built files and serve directory indexes; this tool cannot configure every host’s rewrite rules. Verify the chosen host separately before describing its behavior as supported.
+A product integration test builds a prefixed site and serves the build directory through a small reference static-mount adapter. It checks that the root page, a nested page, rewritten CSS and assets, and the base-path alias work when requests beneath the prefix map to the build directory. It also verifies that the build tree stays unprefixed. This tests the artifact contract, not any provider's implementation.
+
+A static host still needs to map requests beneath that path to the built files and serve directory indexes; this tool cannot configure every host’s rewrite rules. Provider-specific deep-link and custom-404 behavior remain unverified. Test the chosen host separately before describing its behavior as supported.
 
 ## Acceptance cases
 

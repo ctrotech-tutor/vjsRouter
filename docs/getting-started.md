@@ -37,6 +37,8 @@ Add scripts to the site's `package.json` so the commands are easy to remember:
 npm pkg set "scripts.dev=vjsrouter dev" "scripts.check=vjsrouter check" "scripts.build=vjsrouter build"
 ```
 
+To confirm which local package version the site resolves, run `npm exec -- vjsrouter --version` from the site directory.
+
 The resulting workspace has three sibling directories:
 
 ```text

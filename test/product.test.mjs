@@ -538,6 +538,58 @@ test('serves pages, redirects, assets, 404s, and method errors from the shared m
   assert.equal(post.status, 405);
 });
 
+test('development state notifies every subscriber even when one throws', async (t) => {
+  const root = await makeProject(t);
+  const state = new DevSiteState(await checkSite(root));
+  let laterSubscriberCalled = false;
+  state.subscribe(() => { throw new Error('subscriber failed'); });
+  state.subscribe(() => { laterSubscriberCalled = true; });
+
+  assert.throws(() => state.update(state.manifest, null), AggregateError);
+  assert.equal(state.version, 1);
+  assert.equal(laterSubscriberCalled, true);
+});
+
+test('watcher isolates callback failures and continues processing later changes', async (t) => {
+  const root = await makeProject(t);
+  let updateCallbacks = 0;
+  let resolveFirstCallbackError;
+  const firstCallbackError = new Promise((resolve) => { resolveFirstCallbackError = resolve; });
+  let resolveSecondUpdate;
+  const secondUpdate = new Promise((resolve) => { resolveSecondUpdate = resolve; });
+  const watcherErrors = [];
+  const watcher = await startSiteWatcher(root, {
+    debounceMs: 20,
+    onUpdate: (state) => {
+      updateCallbacks++;
+      if (updateCallbacks === 1) throw new Error('consumer update callback failed');
+      if (updateCallbacks === 2) resolveSecondUpdate(state.version);
+    },
+    onError: (message) => {
+      watcherErrors.push(message);
+      if (message.includes('consumer update callback failed')) resolveFirstCallbackError(message);
+    },
+  });
+  t.after(() => watcher.close());
+  const waitWithTimeout = (promise, message) => {
+    let timeout;
+    return Promise.race([
+      promise,
+      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error(message)), 3000); }),
+    ]).finally(() => clearTimeout(timeout));
+  };
+
+  await writeFile(path.join(root, 'public', 'first-change.txt'), 'first');
+  const callbackError = await waitWithTimeout(firstCallbackError, 'Timed out waiting for callback error reporting.');
+  assert.match(callbackError, /consumer update callback failed/);
+
+  await writeFile(path.join(root, 'public', 'second-change.txt'), 'second');
+  const version = await waitWithTimeout(secondUpdate, 'Watcher stopped refreshing after callback failure.');
+  assert.ok(version >= 2);
+  assert.ok(watcher.state.manifest.assets.some(({ source }) => source === 'second-change.txt'));
+  assert.ok(watcherErrors.some((message) => message.includes('consumer update callback failed')));
+});
+
 test('dev watcher discovers new routes and pauses requests for invalid edits', async (t) => {
   const root = await makeProject(t);
   const waiters = [];

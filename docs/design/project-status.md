@@ -28,11 +28,11 @@ vjsRouter is an early, private, unreleased static-first experiment for organizin
 - Pages and layouts must be complete HTML documents. One optional project-wide layout uses `<!-- vjs:head -->` and `<!-- vjs:content -->` slots; per-page/nested layouts are not implemented.
 - Page title and `lang` take precedence when supplied. Matching charset/viewport metadata is deduplicated; conflicts and duplicates are errors.
 - Parsing/serialization may normalize formatting when a layout is used. At the default root base path, no-layout page HTML is emitted byte-for-byte; configured base paths still rewrite supported URLs.
-- The development server shares the manifest, watches config/pages/public changes, serves a development-only reload client and SSE endpoint, and pauses with HTTP 503 after invalid edits until recovery. Watch behavior depends on filesystem notifications and can vary by platform/filesystem.
+- The development server shares the manifest, watches config/pages/public changes, serves a development-only reload client and SSE endpoint, and pauses with HTTP 503 after invalid edits until recovery. Subscriber and update-callback failures are reported without blocking remaining listeners or stopping future refreshes. Watch behavior depends on filesystem notifications and can vary by platform/filesystem.
 
 ## Verification status
 
-- Product tests: 22 existing product/integration tests, a packed-install smoke test, a getting-started example test, UTF-8 BOM config coverage, explicit ASCII route-policy coverage, and six URL-rewrite behavior tests (32 total), all run by `npm test`.
+- Product tests: 22 existing product/integration tests, a packed-install smoke test, a getting-started example test, UTF-8 BOM config coverage, explicit ASCII route-policy coverage, and six URL-rewrite behavior tests (34 total), all run by `npm test`.
 - CI: Node.js 22.18 and 24.x on Ubuntu, macOS, and Windows. PR #12 passed all six matrix jobs and both configured security checks, including the URL-rewrite behavior tests and SVG/case-insensitivity fixes.
 - Other local gates used for recent changes: `npm run check:types`, `npm run check`, `npm run build`, `npm pack --dry-run`, `npm audit --omit=dev` (0 production vulnerabilities at last run), and `git diff --check`.
 - The isolated layout and route experiments have 18 tests between them, run separately from `npm test`; they are historical comparison spikes, not currently part of the CI test command.

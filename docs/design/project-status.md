@@ -52,11 +52,13 @@ Next: deploy the intended clean source as a **Preview** from the active branch (
 
 Local gates were rerun on Node.js 22.22.3 before the deployment: all 31 tests, type checks, project check, build, package dry run, production dependency audit (0 vulnerabilities), and `git diff --check` passed. They establish local readiness, not provider HTTP behavior. The unrelated `ctrotech-dashboard` project was not used.
 
-### 2. Package/release readiness
+### 2. Package/release readiness — technical checks pass; publication decisions block release
 
-- An automated isolated packed-install smoke test now runs as part of `npm test`: it packs the compiled package, installs the tarball into a temporary consumer, invokes the installed `vjsrouter` CLI for `check` and `build`, and inspects the generated home and 404 pages. It passed the complete Ubuntu/macOS/Windows × Node 22.18/24 matrix and both configured security checks in PR #8.
-- The existing `npm pack --dry-run` still inspects contents only; public publishing has not been performed.
-- The package remains private. Product/package naming and release policy are undecided.
+- An automated isolated packed-install smoke test runs as part of `npm test`: it packs the compiled package, installs the tarball into a temporary consumer, invokes the installed `vjsrouter` CLI for `check` and `build`, and inspects the generated home and 404 pages. It passed the complete Ubuntu/macOS/Windows × Node 22.18/24 matrix and both configured security checks in PR #8.
+- Latest local package gate: `npm pack --dry-run` produced a 49-file, 45.7 kB tarball; the isolated consumer test passed; `npm audit --omit=dev` reported 0 vulnerabilities. The tarball contains `README.md`, `docs/`, `lib/`, and `package.json`; it does not contain a license file.
+- The package stays `private: true`; no publish has been performed. Its manifest currently has no `description`, `license`, `repository`, `homepage`, `bugs`, `keywords`, or `author` fields. Add those only after the release identity, license, support contact, and package contents have been decided.
+- An npm registry lookup for `vjsrouter` returned E404 with `Unpublished on 2026-06-11`. This is not proof that the current project owns the name or may republish it; verify name ownership/republication eligibility before relying on it. Do not publish or attempt to claim the name as part of readiness work.
+- Remaining release decisions: final package name (or confirmed rights to `vjsrouter`), license and copyright holder, whether experimental design docs belong in the published tarball, public vs scoped/private distribution, support/reporting channels, versioning/changelog policy, and who may publish. Keep the package private until the user makes these decisions; then complete metadata, license, tarball-content review, provenance/access configuration, and a release rehearsal before any publication.
 
 ### 3. Onboarding
 

@@ -1,0 +1,8 @@
+{
+  "name": "route-contract-spike",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}

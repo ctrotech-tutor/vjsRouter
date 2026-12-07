@@ -1,0 +1,38 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+  color: #20242a;
+  font: 1rem/1.6 system-ui, sans-serif;
+}
+
+a {
+  color: #075985;
+}
+
+.site-header,
+.site-footer {
+  padding: 1.25rem 0;
+  border-bottom: 1px solid #d5dbe1;
+}
+
+.site-header nav {
+  display: flex;
+  gap: 1rem;
+  margin-top: 0.5rem;
+}
+
+.site-content {
+  min-height: 55vh;
+  padding: 2rem 0;
+}
+
+.site-footer {
+  border-top: 1px solid #d5dbe1;
+  border-bottom: 0;
+  color: #5b6570;
+}

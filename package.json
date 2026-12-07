@@ -1,0 +1,31 @@
+{
+  "name": "vjsrouter",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "bin": {
+    "vjsrouter": "./lib/cli.js"
+  },
+  "files": [
+    "lib/",
+    "docs/"
+  ],
+  "scripts": {
+    "build:tool": "tsc -p tsconfig.json && node scripts/make-cli-executable.mjs",
+    "build": "npm run build:tool && node lib/cli.js build",
+    "check:types": "tsc --noEmit -p tsconfig.json",
+    "check": "node src/cli.ts check",
+    "dev": "node src/cli.ts dev",
+    "test": "npm run build:tool && node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "parse5": "^8.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^7.0.2"
+  }
+}

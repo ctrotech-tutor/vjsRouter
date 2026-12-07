@@ -483,15 +483,45 @@ test('build writes clean URLs as directory indexes, copies assets, and emits a 4
   assert.equal(css, 'body { color: #123; }');
 });
 
-test('failed builds leave the previous output intact', async (t) => {
+test('failed builds leave the previous output intact and release the build lock', async (t) => {
   const root = await makeProject(t);
   const output = path.join(root, 'dist');
+  const lock = path.join(root, '.vjsrouter-build-lock-dist');
   await mkdir(output, { recursive: true });
   await writeFile(path.join(output, 'previous-build.txt'), 'keep this until the next build succeeds');
   await writeFile(path.join(root, 'src', 'pages', '_layout.html'), '<!doctype html><html><head></head><body></body></html>');
 
   await assert.rejects(buildSite(root), /vjs:head/);
   assert.equal(await readFile(path.join(output, 'previous-build.txt'), 'utf8'), 'keep this until the next build succeeds');
+  await assert.rejects(readFile(path.join(lock, 'owner.json')), { code: 'ENOENT' });
+});
+
+test('serializes overlapping builds targeting the same output directory', async (t) => {
+  const root = await makeProject(t);
+  const output = path.join(root, 'dist');
+  const lock = path.join(root, '.vjsrouter-build-lock-dist');
+  const results = await Promise.allSettled([buildSite(root), buildSite(root)]);
+
+  assert.equal(results.filter(({ status }) => status === 'fulfilled').length, 1);
+  const rejected = results.find(({ status }) => status === 'rejected');
+  assert.ok(rejected && rejected.status === 'rejected');
+  assert.match(rejected.reason.message, /already running or left an interrupted lock/);
+  assert.match(await readFile(path.join(output, 'index.html'), 'utf8'), /<h1>Home page<\/h1>/);
+  await assert.rejects(readFile(path.join(lock, 'owner.json')), { code: 'ENOENT' });
+});
+
+test('refuses a pre-existing build lock without touching the current output', async (t) => {
+  const root = await makeProject(t);
+  const output = path.join(root, 'dist');
+  const lock = path.join(root, '.vjsrouter-build-lock-dist');
+  await mkdir(output);
+  await writeFile(path.join(output, 'current.txt'), 'keep existing output');
+  await mkdir(lock);
+  await writeFile(path.join(lock, 'owner.json'), JSON.stringify({ pid: 123, startedAt: 'interrupted' }));
+
+  await assert.rejects(buildSite(root), /If no build is active, remove that lock directory and retry/);
+  assert.equal(await readFile(path.join(output, 'current.txt'), 'utf8'), 'keep existing output');
+  assert.equal(await readFile(path.join(lock, 'owner.json'), 'utf8'), JSON.stringify({ pid: 123, startedAt: 'interrupted' }));
 });
 
 test('rejects output collisions between pages and public files', async (t) => {

@@ -81,24 +81,83 @@ function assertNoOutputCollisions(manifest: SiteManifest): void {
   for (const asset of manifest.assets) add(asset.output);
 }
 
+async function acquireBuildLock(outputDirectory: string): Promise<string> {
+  const lockDirectory = path.join(
+    path.dirname(outputDirectory),
+    `.vjsrouter-build-lock-${path.basename(outputDirectory)}`,
+  );
+  try {
+    await mkdir(lockDirectory);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
+      throw new UserError(
+        `A build for ${outputDirectory} is already running or left an interrupted lock at ${lockDirectory}. ` +
+        `If no build is active, remove that lock directory and retry.`,
+        { cause: error },
+      );
+    }
+    throw error;
+  }
+
+  try {
+    await writeFile(
+      path.join(lockDirectory, 'owner.json'),
+      `${JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }, null, 2)}\n`,
+      { flag: 'wx' },
+    );
+  } catch (error) {
+    try {
+      await rm(lockDirectory, { recursive: true, force: true });
+    } catch (cleanupError) {
+      throw new AggregateError(
+        [error, cleanupError],
+        `Could not write lock metadata or clean up the incomplete build lock at ${lockDirectory}.`,
+      );
+    }
+    throw error;
+  }
+  return lockDirectory;
+}
+
 async function replaceOutput(staging: string, outputDirectory: string): Promise<void> {
   const backup = path.join(path.dirname(outputDirectory), `.vjsrouter-backup-${randomUUID()}`);
   const outputExists = await exists(outputDirectory);
+  let backupCreated = false;
 
   if (outputExists) {
     const info = await lstat(outputDirectory);
     if (info.isSymbolicLink()) throw new UserError(`Refusing to replace a symlink at ${outputDirectory}.`);
+    if (!info.isDirectory()) throw new UserError(`Refusing to replace a non-directory at ${outputDirectory}.`);
     await rename(outputDirectory, backup);
+    backupCreated = true;
   }
 
   try {
     await rename(staging, outputDirectory);
-  } catch (error) {
-    if (outputExists) await rename(backup, outputDirectory);
-    throw error;
+  } catch (promotionError) {
+    if (backupCreated) {
+      try {
+        await rename(backup, outputDirectory);
+      } catch (rollbackError) {
+        throw new AggregateError(
+          [promotionError, rollbackError],
+          `Could not promote the new build or restore the previous output. The previous output remains at ${backup}.`,
+        );
+      }
+    }
+    throw promotionError;
   }
 
-  if (outputExists) await rm(backup, { recursive: true, force: true });
+  if (backupCreated) {
+    try {
+      await rm(backup, { recursive: true, force: true });
+    } catch (error) {
+      throw new UserError(
+        `The new build is active at ${outputDirectory}, but the previous-output backup could not be removed: ${backup}.`,
+        { cause: error },
+      );
+    }
+  }
 }
 
 export async function buildSite(projectDirectory: string): Promise<BuildResult> {
@@ -107,23 +166,56 @@ export async function buildSite(projectDirectory: string): Promise<BuildResult> 
   const outputDirectory = manifest.outputDirectory;
   assertNoOutputCollisions(manifest);
 
-  await mkdir(path.dirname(outputDirectory), { recursive: true });
-  const staging = await mkdtemp(path.join(path.dirname(outputDirectory), '.vjsrouter-build-'));
+  const outputParent = path.dirname(outputDirectory);
+  await mkdir(outputParent, { recursive: true });
+  const lockDirectory = await acquireBuildLock(outputDirectory);
+  let staging: string | undefined;
+  let buildFailed = false;
+  let buildError: unknown;
 
   try {
-    for (const route of manifest.routes) {
-      const html = await renderSourcePage(manifest, route.source);
-      await writeOutput(staging, route.output, rewriteHtmlUrls(html, manifest.basePath));
+    try {
+      staging = await mkdtemp(path.join(outputParent, '.vjsrouter-build-'));
+      for (const route of manifest.routes) {
+        const html = await renderSourcePage(manifest, route.source);
+        await writeOutput(staging, route.output, rewriteHtmlUrls(html, manifest.basePath));
+      }
+      const notFound = await renderNotFound(manifest);
+      await writeOutput(staging, '404.html', rewriteHtmlUrls(notFound, manifest.basePath));
+      await copyPublicAssets(staging, manifest);
+      await replaceOutput(staging, outputDirectory);
+    } catch (error) {
+      buildFailed = true;
+      buildError = error;
     }
-    const notFound = await renderNotFound(manifest);
-    await writeOutput(staging, '404.html', rewriteHtmlUrls(notFound, manifest.basePath));
-    await copyPublicAssets(staging, manifest);
-    await replaceOutput(staging, outputDirectory);
-  } catch (error) {
-    await rm(staging, { recursive: true, force: true });
-    throw error;
+
+    if (staging) {
+      try {
+        await rm(staging, { recursive: true, force: true });
+      } catch (error) {
+        buildError = buildFailed
+          ? new AggregateError([buildError, error], `Build failed and its staging directory could not be removed: ${staging}.`)
+          : new UserError(`The build completed, but its staging directory could not be removed: ${staging}.`, { cause: error });
+        buildFailed = true;
+      }
+    }
+  } finally {
+    try {
+      await rm(lockDirectory, { recursive: true, force: true });
+    } catch (error) {
+      if (buildFailed) {
+        buildError = new AggregateError([buildError, error], `Build failed and its build lock could not be removed: ${lockDirectory}.`);
+      } else {
+        buildError = new UserError(
+          `The build output may be complete, but its lock could not be removed: ${lockDirectory}.`,
+          { cause: error },
+        );
+        buildFailed = true;
+      }
+    }
   }
 
+  if (buildFailed) throw buildError;
   return { manifest, outputDirectory };
 }
 

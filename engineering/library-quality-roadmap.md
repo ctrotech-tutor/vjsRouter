@@ -31,11 +31,13 @@ The latest verified baseline is 34 Node tests, type checking, example-site check
 
 Phase 0 has begun: the first executable request-path matrix is recorded in [`path-contract-matrix.md`](path-contract-matrix.md), with table-driven normalization/resolution cases mirrored in the product tests. It is an initial route/asset boundary inventory, not yet a complete inventory of filesystem, build, watcher, or HTTP lifecycle behavior.
 
+Phase 2 has started with output transaction ownership: builds targeting the same output now acquire an exclusive sibling lock, fail closed on overlap, release the lock after ordinary success/failure, preserve the previous output on a failed render, and report rollback/backup cleanup failures with recoverable paths. This does not yet provide a consistent source snapshot or protection from unrelated external writers; a process crash can leave a lock that requires manual removal after confirming no build is active.
+
 Some important risks are already visible in the implementation and should guide—not predetermine—the phases below:
 
 - Route resolution currently scans the route array for each request; output-collision detection also compares many output pairs. Measure both at larger route counts before choosing indexes or algorithms.
 - The build discovers paths and then reads them later. A project can change during a build, and filesystem checks followed by reads/writes can have race windows. Define the required consistency and symlink threat model before hardening this.
-- Replacing an existing output uses a sibling staging directory and backup rename. Failure preservation is tested, but concurrent builds, abrupt process termination, permission errors, and Windows rename behavior need explicit coverage.
+- Output replacement now uses a sibling staging directory, backup rename, and exclusive per-output build lock. Overlapping vjsRouter builds fail closed, and promotion/rollback/backup-cleanup errors retain recoverable paths. Abrupt process termination (including stale lock recovery), permission errors, and Windows rename behavior still need explicit coverage.
 - The watcher depends on filesystem notifications. Callback failure isolation is improved, but dropped/coalesced events, atomic-save patterns, directory replacement, unavailable watchers, and shutdown during refresh need systematic tests.
 - The dev server currently reads assets fully into memory and has a hand-maintained MIME table. Decide which asset sizes and response behaviors the local server must support before changing it.
 - CSS URL rewriting uses standards-aware parsers, but CSS escapes and browser URL equivalence are a likely conformance boundary. Expand behavior only with fixtures that establish intended semantics.

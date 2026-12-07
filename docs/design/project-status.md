@@ -33,7 +33,7 @@ vjsRouter is an early, private, unreleased static-first experiment for organizin
 ## Verification status
 
 - Product tests: 22 existing product/integration tests, a packed-install smoke test, a getting-started example test, and explicit ASCII route-policy coverage (25 total), all run by `npm test`.
-- CI: Node.js 22.18 and 24.x on Ubuntu, macOS, and Windows. PR #9 passed all six matrix jobs and both configured security checks, including the packed-install smoke test and getting-started example test.
+- CI: Node.js 22.18 and 24.x on Ubuntu, macOS, and Windows. PR #10 passed all six matrix jobs and both configured security checks, including the route-policy coverage; PR #9 covered the packed-install smoke and getting-started example tests.
 - Other local gates used for recent changes: `npm run check:types`, `npm run check`, `npm run build`, `npm pack --dry-run`, `npm audit --omit=dev` (0 production vulnerabilities at last run), and `git diff --check`.
 - The isolated layout and route experiments have 18 tests between them, run separately from `npm test`; they are historical comparison spikes, not currently part of the CI test command.
 - A reference static-mount integration test verifies that a prefixed build works when a host maps the prefix to the build directory. It is not a real-provider deployment test.
@@ -65,7 +65,7 @@ Resume by resolving the first-deployment `projectSettings` payload issue or usin
 
 ### 5. Performance and coverage
 
-- No representative large-site benchmark exists. Measure route count, file count, build duration, memory, and dev-request behavior before optimizing.
+- `npm run benchmark` now generates a disposable synthetic site and measures validation, build duration, sequential dev-request latency, and memory snapshots. A baseline for 1,000 routes, 200 assets, and 200 requests is recorded in `docs/design/performance-benchmark.md`; it is a single-machine comparison point, not a CI threshold or performance claim. Repeat with a matching workload and environment before optimizing.
 - HTML/CSS URL rewriting is intentionally bounded and fixtures are representative rather than exhaustive HTML/browser conformance tests.
 - No browser-based tests are needed for the current no-client-router promise; add them before introducing client-side navigation.
 
@@ -86,3 +86,4 @@ Work on the active Arena branch. Open a PR to `main` only after local gates pass
 - PR #7: project-status handoff and open-work inventory.
 - PR #8: isolated packed-package installation and CLI smoke test.
 - PR #9: tested getting-started guide, linked from the README.
+- PR #10: recorded the v0.1 ASCII-only route policy and added cross-platform edge-case coverage.

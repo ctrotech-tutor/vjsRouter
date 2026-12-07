@@ -25,6 +25,7 @@ The current scaffold is a working slice, not a stable release. By default it exp
 - [Proposed route contract](docs/design/route-contract.md)
 - [Project configuration contract](docs/design/configuration-contract.md)
 - [Deployment base-path contract](docs/design/base-path-contract.md)
+- [Synthetic performance benchmark and recorded baseline](docs/design/performance-benchmark.md)
 - [Layout composition spike](docs/design/layout-composition-spike.md)
 
 The implementation should stay easy to inspect and change while these conventions are validated. Do not treat the experiment syntax as a published contract.

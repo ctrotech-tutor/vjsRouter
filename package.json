@@ -11,7 +11,10 @@
   },
   "files": [
     "lib/",
-    "docs/"
+    "docs/getting-started.md",
+    "docs/design/base-path-contract.md",
+    "docs/design/configuration-contract.md",
+    "docs/design/route-contract.md"
   ],
   "scripts": {
     "build:tool": "tsc -p tsconfig.json && node scripts/make-cli-executable.mjs",

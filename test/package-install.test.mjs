@@ -55,7 +55,17 @@ test('packed package installs in an isolated consumer and its CLI checks and bui
   assert.ok(packed?.filename, 'npm pack should report the generated tarball filename.');
   assert.ok(packed.files.some(({ path: file }) => file === 'lib/cli.js'), 'the tarball must contain the CLI entry point.');
   assert.ok(packed.files.some(({ path: file }) => file === 'lib/build/build.js'), 'the tarball must contain build implementation code.');
-  assert.ok(packed.files.some(({ path: file }) => file === 'docs/design/route-contract.md'), 'the tarball must contain the route documentation.');
+  const packagedDocs = packed.files
+    .map(({ path: file }) => file)
+    .filter((file) => file.startsWith('docs/'))
+    .sort();
+  assert.deepEqual(packagedDocs, [
+    'docs/design/base-path-contract.md',
+    'docs/design/configuration-contract.md',
+    'docs/design/route-contract.md',
+    'docs/getting-started.md',
+  ]);
+  assert.ok(!packed.files.some(({ path: file }) => file.startsWith('experiments/')), 'the tarball must not include repository experiments.');
 
   const tarballPath = path.join(packDirectory, packed.filename);
   await writeFile(path.join(consumerDirectory, 'package.json'), JSON.stringify({

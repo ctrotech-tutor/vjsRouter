@@ -35,7 +35,7 @@ The JSON object is strict: unknown setting names and invalid values are errors, 
 
 ## Shared behavior
 
-Route discovery, page rendering, asset serving, static building, and dev watching all use the same resolved directory settings. `outputDirectory` is replaced only after a successful build, as with the default `dist/` output. The dev watcher observes changes to the config and starts watching newly configured source directories after a valid update. A malformed config makes the running dev site unavailable with the existing diagnostic page until the config is corrected.
+Route discovery, page rendering, asset serving, static building, and dev watching all use the same resolved directory settings. `outputDirectory` is replaced only after a successful build, as with the default `dist/` output. Concurrent vjsRouter builds targeting the same output directory are refused using an exclusive sibling lock directory named `.vjsrouter-build-lock-<output-name>`. If a process is interrupted and leaves that lock behind, the next build fails safely; after confirming no build is still running, remove the lock directory and retry. This lock coordinates vjsRouter builds only; it does not prevent unrelated tools from changing source or output files. The dev watcher observes changes to the config and starts watching newly configured source directories after a valid update. A malformed config makes the running dev site unavailable with the existing diagnostic page until the config is corrected.
 
 ## Deployment base path
 
@@ -48,4 +48,5 @@ The optional `basePath` setting and its URL rewriting rules are specified separa
 - The same configuration is honored by `check`, `build`, and `dev`, including asset reads and watcher updates.
 - A config edit that changes source directories is picked up without restarting the dev server.
 - Malformed JSON, unknown settings, absolute paths, parent traversal, overlapping directories, and protected paths fail with a diagnostic naming the config file or setting.
-- A failed build leaves the previous configured output intact.
+- A failed build leaves the previous configured output intact and releases its output lock.
+- Concurrent builds for one output path have one deterministic winner; an existing/interrupted lock fails closed without modifying current output and explains safe manual recovery.

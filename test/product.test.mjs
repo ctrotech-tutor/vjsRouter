@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { request as httpRequest } from 'node:http';
 import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -502,6 +503,19 @@ test('serves pages, redirects, assets, 404s, and method errors from the shared m
 
   const badPath = await fetch(`${base}/bad%2Fsegment/`);
   assert.equal(badPath.status, 400);
+
+  const requestRawPath = (requestPath) => new Promise((resolve, reject) => {
+    const request = httpRequest({ hostname: '127.0.0.1', port: address.port, path: requestPath }, (response) => {
+      response.resume();
+      response.once('end', () => resolve(response.statusCode));
+    });
+    request.once('error', reject);
+    request.end();
+  });
+  assert.equal(await requestRawPath('/%2e%2e/assets/site.css'), 400,
+    'encoded dot segments must be rejected before URL normalization can route them to an asset');
+  assert.equal(await requestRawPath('/%2e%2e/__vjsrouter/client.js'), 400,
+    'encoded dot segments must not alias the development client endpoint');
 
   const redirect = await fetch(`${base}/about?from=nav`, { redirect: 'manual' });
   assert.equal(redirect.status, 308);

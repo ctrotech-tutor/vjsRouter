@@ -20,7 +20,7 @@ vjsRouter is an early, private, unreleased static-first experiment for organizin
 - Optional `vjsrouter.config.json` settings: `pagesDirectory`, `publicDirectory`, `outputDirectory`, and `basePath`.
 - Defaults are `src/pages`, `public`, `dist`, and `/`. Paths are validated for overlap, protected locations, and symlink components.
 - A non-root `basePath` is normalized to a trailing slash and prefixes route and asset URLs without changing the build's relative file tree.
-- Supported root-relative HTML URL attributes include `href`, `src`, `action`, `formaction`, `poster`, `cite`, `data`, `background`, `manifest`, and `xlink:href`. `srcset` and `imagesrcset` are rewritten candidate by candidate. Root-relative CSS `url(...)` and `@import` references are handled in inline styles, `<style>` blocks, and public CSS files.
+- Supported root-relative HTML URL attributes include `href`, `src`, `action`, `formaction`, `poster`, `cite`, `data`, `background`, `manifest`, and `xlink:href`, including the SVG namespace form. `srcset` and `imagesrcset` are rewritten candidate by candidate. Root-relative CSS `url(...)` and `@import` references are handled in inline styles, `<style>` blocks, and public CSS files; `url()` matching is case-insensitive, including nested functions.
 - JavaScript-generated URLs, `srcdoc`, arbitrary text, and meta-refresh content are intentionally not rewritten. Callers must account for the base path in those cases.
 
 ### Layouts and development
@@ -32,8 +32,8 @@ vjsRouter is an early, private, unreleased static-first experiment for organizin
 
 ## Verification status
 
-- Product tests: 22 existing product/integration tests, a packed-install smoke test, a getting-started example test, and explicit ASCII route-policy coverage (25 total), all run by `npm test`.
-- CI: Node.js 22.18 and 24.x on Ubuntu, macOS, and Windows. PR #10 passed all six matrix jobs and both configured security checks, including the route-policy coverage; PR #9 covered the packed-install smoke and getting-started example tests.
+- Product tests: 22 existing product/integration tests, a packed-install smoke test, a getting-started example test, explicit ASCII route-policy coverage, and six URL-rewrite behavior tests (31 total), all run by `npm test`.
+- CI: Node.js 22.18 and 24.x on Ubuntu, macOS, and Windows. PR #11 passed all six matrix jobs and both configured security checks. The current HTML/CSS URL-rewrite coverage and xlink/case-insensitivity fixes pass locally and await CI confirmation.
 - Other local gates used for recent changes: `npm run check:types`, `npm run check`, `npm run build`, `npm pack --dry-run`, `npm audit --omit=dev` (0 production vulnerabilities at last run), and `git diff --check`.
 - The isolated layout and route experiments have 18 tests between them, run separately from `npm test`; they are historical comparison spikes, not currently part of the CI test command.
 - A reference static-mount integration test verifies that a prefixed build works when a host maps the prefix to the build directory. It is not a real-provider deployment test.
@@ -66,7 +66,7 @@ Resume by resolving the first-deployment `projectSettings` payload issue or usin
 ### 5. Performance and coverage
 
 - `npm run benchmark` now generates a disposable synthetic site and measures validation, build duration, sequential dev-request latency, and memory snapshots. A baseline for 1,000 routes, 200 assets, and 200 requests is recorded in `docs/design/performance-benchmark.md`; it is a single-machine comparison point, not a CI threshold or performance claim. Repeat with a matching workload and environment before optimizing.
-- HTML/CSS URL rewriting is intentionally bounded and fixtures are representative rather than exhaustive HTML/browser conformance tests.
+- HTML/CSS URL rewriting now has dedicated coverage for every supported URL attribute, `srcset`/`imagesrcset`, SVG `xlink:href`, prefix boundaries, CSS imports/nested/case-insensitive `url()` functions, source preservation, and intentional non-rewrite zones. It remains a deliberately bounded contract, not exhaustive browser-conformance coverage.
 - No browser-based tests are needed for the current no-client-router promise; add them before introducing client-side navigation.
 
 ## Intentionally deferred scope

@@ -1,6 +1,6 @@
 import { parse, type DefaultTreeAdapterTypes } from 'parse5';
 import postcss from 'postcss';
-import valueParser from 'postcss-value-parser';
+import valueParser, { type Node as CssValueNode } from 'postcss-value-parser';
 import { UserError } from '../errors.ts';
 import { prefixBasePath } from '../routes/paths.ts';
 
@@ -59,13 +59,30 @@ function rewriteSrcset(value: string, basePath: string): string {
   return rewritten;
 }
 
+function rewriteCssUrlFunction(node: CssValueNode, basePath: string): void {
+  if (node.type !== 'function' || node.value.toLowerCase() !== 'url') return;
+
+  // The value parser treats uppercase URL() as a generic function and splits
+  // unquoted slashes into delimiter nodes. Parse its contents again as url()
+  // so CSS's case-insensitive function name has the same path behavior.
+  const contents = valueParser.stringify(node.nodes);
+  const normalized = valueParser(`url(${contents})`).nodes.find(
+    (candidate) => candidate.type === 'function' && candidate.value === 'url',
+  );
+  if (!normalized || normalized.type !== 'function') return;
+
+  const urlNode = normalized.nodes.find((child) => child.type === 'word' || child.type === 'string');
+  if (!urlNode) return;
+  const rewritten = rewriteRootRelativeUrl(urlNode.value, basePath);
+  if (rewritten !== urlNode.value) {
+    urlNode.value = rewritten;
+    node.nodes = normalized.nodes;
+  }
+}
+
 function rewriteCssValue(value: string, basePath: string): string {
   const parsed = valueParser(value);
-  parsed.walk((node) => {
-    if (node.type !== 'function' || node.value.toLowerCase() !== 'url') return;
-    const urlNode = node.nodes?.find((child) => child.type === 'word' || child.type === 'string');
-    if (urlNode) urlNode.value = rewriteRootRelativeUrl(urlNode.value, basePath);
-  });
+  parsed.walk((node) => rewriteCssUrlFunction(node, basePath));
   return parsed.toString();
 }
 
@@ -79,12 +96,7 @@ export function rewriteCssUrls(css: string, basePath: string): string {
     stylesheet.walkAtRules((rule) => {
       if (rule.name.toLowerCase() !== 'import') return;
       const params = valueParser(rule.params);
-      params.walk((node) => {
-        if (node.type === 'function' && node.value.toLowerCase() === 'url') {
-          const urlNode = node.nodes?.find((child) => child.type === 'word' || child.type === 'string');
-          if (urlNode) urlNode.value = rewriteRootRelativeUrl(urlNode.value, basePath);
-        }
-      });
+      params.walk((node) => rewriteCssUrlFunction(node, basePath));
       const directUrl = params.nodes.find((node) => node.type === 'word' || node.type === 'string');
       if (directUrl) directUrl.value = rewriteRootRelativeUrl(directUrl.value, basePath);
       rule.params = params.toString();
@@ -157,9 +169,10 @@ export function rewriteHtmlUrls(source: string, basePath: string): string {
     if (!isElement(node)) return;
     const attributeLocations = node.sourceCodeLocation?.attrs;
     for (const attribute of node.attrs) {
-      const location = attributeLocations?.[attribute.name];
+      const attributeName = attribute.prefix ? `${attribute.prefix}:${attribute.name}` : attribute.name;
+      const location = attributeLocations?.[attributeName] ?? attributeLocations?.[attribute.name];
       if (!location) continue;
-      const rewritten = rewriteAttributeValue(attribute.name, attribute.value, basePath);
+      const rewritten = rewriteAttributeValue(attributeName, attribute.value, basePath);
       if (rewritten === attribute.value) continue;
       const replacement = replaceAttributeValue(source, location.startOffset, location.endOffset, rewritten);
       if (replacement) replacements.push(replacement);

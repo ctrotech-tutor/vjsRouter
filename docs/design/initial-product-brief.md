@@ -131,11 +131,14 @@ This is a starting boundary map, not a requirement to create every directory on 
 
 A new user can create a small site, understand where pages go, run it locally, build it, and deploy the output without learning a framework-specific component model. Deep links and refreshes work. The HTML output is inspectable. When something is wrong, the tool explains what happened and how to fix it.
 
+## Resolved pre-release decision
+
+**Route folders stay lower-case ASCII kebab-case for v0.1.** Unicode page content remains supported, but Unicode route-directory names are rejected rather than normalized or transliterated. This keeps the filesystem-to-URL mapping explicit and portable while Unicode normalization, percent-encoding, case-collision, and cross-platform filesystem rules remain unspecified. See the [route contract](route-contract.md) for the rule and rationale.
+
 ## Open decisions before the first release
 
-1. Should route folders support Unicode, or stay ASCII-only for the first release?
-2. Which static host should be used to verify deep links, canonical redirects, and 404 behavior? The reference static-mount test verifies the artifact contract but is not a provider deployment.
-3. What name and npm package name are available and appropriate? Keep these undecided until the scope and identity are clearer.
+1. Which static host should be used to verify deep links, canonical redirects, and 404 behavior? The reference static-mount test verifies the artifact contract but is not a provider deployment.
+2. What name and npm package name are available and appropriate? Keep these undecided until the scope and identity are clearer.
 
 ## Research references
 

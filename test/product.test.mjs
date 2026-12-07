@@ -284,6 +284,42 @@ test('canonicalizes route aliases while preserving queries and rejecting unsafe 
   }
 });
 
+test('route directory names remain lower-case ASCII kebab-case without implicit Unicode normalization', async (t) => {
+  const root = await makeProject(t);
+  const pages = path.join(root, 'src', 'pages');
+  const invalidSegments = [
+    'Uppercase',
+    'café',
+    '東京',
+    'cafe\u0301',
+    'under_score',
+    'double--hyphen',
+    'trailing-',
+    '.hidden',
+    'v1.0',
+  ];
+
+  for (const segment of invalidSegments) {
+    const directory = path.join(pages, segment);
+    await mkdir(directory);
+    await assert.rejects(
+      discoverSite(root),
+      /Use lower-case ASCII letters and digits separated by single hyphens/,
+      `expected ${JSON.stringify(segment)} to be rejected without normalization`,
+    );
+    await rm(directory, { recursive: true });
+  }
+
+  for (const segment of ['getting-started', 'v2']) {
+    const directory = path.join(pages, segment);
+    await mkdir(directory);
+    await writeFile(path.join(directory, 'index.html'), page(segment, `<h1>${segment}</h1>`));
+  }
+  const manifest = await discoverSite(root);
+  assert.ok(manifest.routes.some(({ pathname }) => pathname === '/getting-started/'));
+  assert.ok(manifest.routes.some(({ pathname }) => pathname === '/v2/'));
+});
+
 test('rejects unsupported page paths and symbolic links', async (t) => {
   const root = await makeProject(t);
   const pages = path.join(root, 'src', 'pages');

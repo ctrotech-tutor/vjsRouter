@@ -16,6 +16,7 @@
   "scripts": {
     "build:tool": "tsc -p tsconfig.json && node scripts/make-cli-executable.mjs",
     "build": "npm run build:tool && node lib/cli.js build",
+    "benchmark": "npm run build:tool && node scripts/benchmark.mjs",
     "check:types": "tsc --noEmit -p tsconfig.json",
     "check": "node src/cli.ts check",
     "dev": "node src/cli.ts dev",

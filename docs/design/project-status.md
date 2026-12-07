@@ -50,7 +50,7 @@ The deployment metadata identifies source ref `main`, commit `13d94f36833259f293
 
 Next: deploy the intended clean source as a **Preview** from the active branch (verify local branch and `git status` first; omit `--prod`), then use an authenticated Vercel CLI request or browser session to test `/`, `/about/`, the CSS asset, `/about` canonical slash behavior, and a missing route. For non-root coverage, create a Preview build with an explicit non-root `basePath` and test its nested route and asset URLs as well. Keep the default project-only domain and do not promote a subsequent deployment to Production. Do not claim provider support from the reference adapter or file-tree listing alone.
 
-Local gates were rerun on Node.js 22.22.3 before the deployment: all 31 tests, type checks, project check, build, package dry run, production dependency audit (0 vulnerabilities), and `git diff --check` passed. They establish local readiness, not provider HTTP behavior. The unrelated `ctrotech-dashboard` project was not used.
+Local gates were rerun on Node.js 22.22.3 before the deployment: all 32 tests, type checks, project check, build, package dry run, production dependency audit (0 vulnerabilities), and `git diff --check` passed. They establish local readiness, not provider HTTP behavior. The unrelated `ctrotech-dashboard` project was not used.
 
 ### 2. Package/release readiness — technical checks pass; publication decisions block release
 

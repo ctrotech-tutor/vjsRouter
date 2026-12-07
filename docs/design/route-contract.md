@@ -38,7 +38,8 @@ Matching is case-sensitive. The builder never forms an output path directly from
 - `/about` and `/about/index.html` are aliases for a known `/about/` route in the development server and receive a permanent redirect to the canonical URL.
 - `/index.html` redirects to `/`.
 - The query string does not participate in route matching and must be retained on redirects. A fragment is handled by the browser and is not sent in an HTTP request.
-- Malformed percent escapes and encoded path separators are rejected with a client error. The request path is URL-parsed and matched as a route; it is never joined to the filesystem.
+- Malformed percent escapes, dot segments, encoded or literal separators, and encoded control characters are rejected with a client error before URL-parser normalization can alias the path. Percent decoding occurs once; double-encoded data is never decoded a second time. The request path is matched against discovered routes and is never joined to the filesystem.
+- Public-asset lookup canonicalizes each validated path segment once, so percent-encoded unreserved characters resolve consistently (`/assets/%73ite.css` and `/assets/site.css` name the same asset). Unlike page routes, asset matching preserves a trailing slash, so `/assets/site.css/` is not a file match.
 - Unknown paths return 404. If a custom `404.html` exists, the dev server uses it with an HTTP 404 status; otherwise it uses a small built-in not-found response.
 
 ## Static-host contract

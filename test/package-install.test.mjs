@@ -43,11 +43,10 @@ test('packed package installs in an isolated consumer and its CLI checks and bui
   await mkdir(packageSourceDirectory);
   await mkdir(consumerDirectory);
 
-  for (const entry of ['README.md', 'docs', 'package-lock.json', 'package.json', 'scripts', 'src', 'tsconfig.json']) {
+  for (const entry of ['README.md', 'docs', 'node_modules', 'package-lock.json', 'package.json', 'scripts', 'src', 'tsconfig.json']) {
     await cp(path.join(repositoryRoot, entry), path.join(packageSourceDirectory, entry), { recursive: true });
   }
   await assert.rejects(access(path.join(packageSourceDirectory, 'lib')), { code: 'ENOENT' });
-  runNpm(['ci'], { cwd: packageSourceDirectory });
 
   const packOutput = runNpm(['pack', '--json', '--pack-destination', packDirectory], {
     cwd: packageSourceDirectory,

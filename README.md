@@ -6,7 +6,7 @@ An early experiment in making multi-page sites easier to organize with ordinary 
 
 ## Current development
 
-Requires Node.js 22.18 or newer and npm.
+Requires Node.js 22.18 or newer and npm. See the [getting-started guide](docs/getting-started.md) for a runnable site structure, local package installation, layout and route examples, development commands, and static deployment notes. The package is currently private and unreleased; the guide explains how to install a local tarball without publishing it.
 
 ```sh
 npm install

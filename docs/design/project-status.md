@@ -32,8 +32,8 @@ vjsRouter is an early, private, unreleased static-first experiment for organizin
 
 ## Verification status
 
-- Product tests: 22 existing product/integration tests plus an isolated packed-install smoke test, run by `npm test`.
-- CI: Node.js 22.18 and 24.x on Ubuntu, macOS, and Windows. The latest merged PR (#6) passed all six matrix jobs and both configured security checks; the new package-install smoke test has passed locally and will run in the matrix through `npm test`.
+- Product tests: 22 existing product/integration tests, an isolated packed-install smoke test, and a getting-started example test (24 total), all run by `npm test`.
+- CI: Node.js 22.18 and 24.x on Ubuntu, macOS, and Windows. PR #8 passed all six matrix jobs and both configured security checks, including the packed-install smoke test. The getting-started guide test is part of the current unmerged work and still needs CI confirmation.
 - Other local gates used for recent changes: `npm run check:types`, `npm run check`, `npm run build`, `npm pack --dry-run`, `npm audit --omit=dev` (0 production vulnerabilities at last run), and `git diff --check`.
 - The isolated layout and route experiments have 18 tests between them, run separately from `npm test`; they are historical comparison spikes, not currently part of the CI test command.
 - A reference static-mount integration test verifies that a prefixed build works when a host maps the prefix to the build directory. It is not a real-provider deployment test.
@@ -48,14 +48,14 @@ Resume by resolving the first-deployment `projectSettings` payload issue or usin
 
 ### 2. Package/release readiness
 
-- An automated isolated packed-install smoke test now runs as part of `npm test`: it packs the compiled package, installs the tarball into a temporary consumer, invokes the installed `vjsrouter` CLI for `check` and `build`, and inspects the generated home and 404 pages. It passed locally; CI will provide cross-platform confirmation.
+- An automated isolated packed-install smoke test now runs as part of `npm test`: it packs the compiled package, installs the tarball into a temporary consumer, invokes the installed `vjsrouter` CLI for `check` and `build`, and inspects the generated home and 404 pages. It passed the complete Ubuntu/macOS/Windows × Node 22.18/24 matrix and both configured security checks in PR #8.
 - The existing `npm pack --dry-run` still inspects contents only; public publishing has not been performed.
 - The package remains private. Product/package naming and release policy are undecided.
 
 ### 3. Onboarding
 
-- Add a tested getting-started guide with a minimal site, route examples, layout, config, dev/build/check commands, and deployment caveats.
-- The README is still an experiment/scaffold overview rather than an end-to-end tutorial.
+- `docs/getting-started.md` now walks through the local private tarball, a complete minimal site, routes, shared layout, configuration, dev/build/check commands, and static-host caveats. Its page, layout, CSS, and config examples are assembled into temporary sites and validated/built by a Node test.
+- The guide is still pending CI confirmation in the current PR. The README links to it; keep the installation caveat explicit until a release is actually available.
 
 ### 4. Route policy
 
@@ -81,3 +81,5 @@ Work on the active Arena branch. Open a PR to `main` only after local gates pass
 - PR #4: reference static-mount integration test and clearer host-verification boundary.
 - PR #5: expanded layout composition coverage and documented scaffold decision.
 - PR #6: root-relative `imagesrcset` rewriting.
+- PR #7: project-status handoff and open-work inventory.
+- PR #8: isolated packed-package installation and CLI smoke test.

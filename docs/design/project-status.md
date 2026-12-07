@@ -33,7 +33,7 @@ vjsRouter is an early, private, unreleased static-first experiment for organizin
 ## Verification status
 
 - Product tests: 22 existing product/integration tests, a packed-install smoke test, a getting-started example test, explicit ASCII route-policy coverage, and six URL-rewrite behavior tests (31 total), all run by `npm test`.
-- CI: Node.js 22.18 and 24.x on Ubuntu, macOS, and Windows. PR #11 passed all six matrix jobs and both configured security checks. The current HTML/CSS URL-rewrite coverage and xlink/case-insensitivity fixes pass locally and await CI confirmation.
+- CI: Node.js 22.18 and 24.x on Ubuntu, macOS, and Windows. PR #12 passed all six matrix jobs and both configured security checks, including the URL-rewrite behavior tests and SVG/case-insensitivity fixes.
 - Other local gates used for recent changes: `npm run check:types`, `npm run check`, `npm run build`, `npm pack --dry-run`, `npm audit --omit=dev` (0 production vulnerabilities at last run), and `git diff --check`.
 - The isolated layout and route experiments have 18 tests between them, run separately from `npm test`; they are historical comparison spikes, not currently part of the CI test command.
 - A reference static-mount integration test verifies that a prefixed build works when a host maps the prefix to the build directory. It is not a real-provider deployment test.
@@ -87,3 +87,5 @@ Work on the active Arena branch. Open a PR to `main` only after local gates pass
 - PR #8: isolated packed-package installation and CLI smoke test.
 - PR #9: tested getting-started guide, linked from the README.
 - PR #10: recorded the v0.1 ASCII-only route policy and added cross-platform edge-case coverage.
+- PR #11: added a reproducible synthetic performance benchmark and recorded baseline.
+- PR #12: expanded HTML/CSS URL rewrite coverage and fixed SVG `xlink:href` plus case-insensitive CSS `URL()` handling.

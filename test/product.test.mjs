@@ -185,6 +185,16 @@ test('configures source, public, and output directories across checks, builds, a
   }
 });
 
+test('accepts a UTF-8 BOM in a Windows-authored project configuration file', async (t) => {
+  const root = await makeProject(t);
+  const configPath = path.join(root, 'vjsrouter.config.json');
+  await writeFile(configPath, `\uFEFF${JSON.stringify({ basePath: '/docs' })}`, 'utf8');
+
+  const manifest = await checkSite(root);
+  assert.equal(manifest.basePath, '/docs/');
+  assert.equal(manifest.routes.find((route) => route.source === 'index.html')?.pathname, '/docs/');
+});
+
 test('rejects invalid project configuration rather than silently using defaults', async (t) => {
   const root = await makeProject(t);
   const configPath = path.join(root, 'vjsrouter.config.json');

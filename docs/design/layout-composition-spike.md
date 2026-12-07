@@ -1,6 +1,7 @@
 # Layout composition spike
 
-**Status:** Provisional direction; not a product contract  
+**Status:** Accepted for the current v0.1 scaffold; release API remains provisional
+
 **Date:** 2026-12-06
 
 ## Question
@@ -26,13 +27,13 @@ The page supplies its `<head>` children and `<body>` children. The layout provid
 
 ## Result
 
-The experiment supports using comments as the insertion points: the source remains recognizable HTML, and a standards-aware parser can compose it without treating markup as text. Ten tests now cover slots, titles, metadata, language, full-document requirements, and representative scripts, styles, SVG, `noscript`, comments, and Unicode. The test suite and CLI smoke test pass on the available Node.js 22 runtime.
+The experiment supports using comments as the insertion points: the source remains recognizable HTML, and a standards-aware parser can compose it without treating markup as text. The product suite now checks slot behavior, title and language precedence, document metadata, source-path diagnostics, full-document requirements, and representative scripts, styles, SVG, `noscript`, comments, and Unicode. No-layout builds at the default root base path are also checked to preserve source HTML byte-for-byte; configured base paths still rewrite supported root-relative URLs.
 
-The cost is explicit: parsing and serializing normalizes formatting, so the generated output will not be byte-for-byte identical to source. The prototype checks important structures but does not yet prove behavior across every valid HTML construct or browser.
+The cost is explicit: parsing and serializing a page with a layout can normalize formatting, so composed output is not promised to be byte-for-byte identical to either input. Representative fixtures pass, but this does not prove behavior for every valid HTML construct or every browser.
 
-## Provisional decision
+## Accepted scaffold decision
 
-For the first release, continue with these deliberately small rules:
+For the current v0.1 scaffold, use these deliberately small rules:
 
 - One optional project-wide `src/pages/_layout.html` applies to every page. If it is absent, pages are emitted without composition.
 - No per-page layout selection, nested layouts, or inheritance in the first release.
@@ -40,9 +41,9 @@ For the first release, continue with these deliberately small rules:
 - The layout has one `<!-- vjs:head -->` insertion point in `<head>` and one `<!-- vjs:content -->` insertion point inside `<body>`.
 - The page title and `lang` take precedence when supplied. Charset and viewport metadata must agree if present in both inputs; matching duplicates collapse to one.
 
-These are candidate product rules, not a public promise. The initial product slice now has a typed implementation of the same composition rules in `src/html/compose.ts`, with integration coverage. Keep the isolated experiment as a comparison reference; do not copy it wholesale into the product implementation.
+These rules describe the current scaffold, not a stable published API. The implementation is in `src/html/compose.ts`; integration tests verify representative markup, metadata handling, useful source-path errors, and the no-layout byte-preservation path. The isolated experiment remains a comparison reference rather than product code.
 
-Before accepting the contract, validate error messages include source paths, run a broader HTML fixture set, inspect generated output, and verify that a project with no layout remains untouched.
+Future changes to fragment support, per-page layouts, nested layouts, or parser behavior should revisit this decision explicitly and add fixtures before changing the contract.
 
 ## Run the experiment
 
@@ -53,6 +54,6 @@ npm test
 node compose.mjs examples/_layout.html examples/about.html
 ```
 
-## Exit criteria
+## Verification boundary
 
-Promote this approach from provisional to accepted only after a second pass covers layout selection and head rules, representative fixtures are tested, and the resulting source/output examples still feel simpler than duplicating page shells.
+The product suite currently runs 22 tests on Node.js 22.18 and 24 across Linux, macOS, and Windows in CI. The HTML fixtures are representative regression coverage, not a claim of exhaustive standards conformance or browser validation. The tool does not run a browser for composition tests because layout composition is a build-time transformation and there is no client-side navigation runtime.

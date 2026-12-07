@@ -69,9 +69,9 @@ Before implementing it, prototype two or three small examples and evaluate:
 
 Do not build a general-purpose templating language in the first release.
 
-An isolated spike has tested comment-based `head` and `content` slots with full HTML documents. It passes ten focused tests and a CLI smoke test. The current candidate is one optional project-wide `src/pages/_layout.html`, with no per-page selection or nested layouts in the first release. This remains provisional until the full-document and serialization trade-offs are validated. See [the layout composition spike](layout-composition-spike.md) and its runnable experiment under `experiments/layout-composition/`.
+An isolated spike tested comment-based `head` and `content` slots with full HTML documents. The current v0.1 scaffold accepts one optional project-wide `src/pages/_layout.html`, with no per-page selection or nested layouts. Pages and layouts must be complete HTML documents; layout composition uses a parser and may normalize formatting, while a project without a layout avoids composition serialization (at the default root base path, page HTML is emitted byte-for-byte; configured base paths still rewrite supported URLs). These are scaffold decisions rather than a stable release API. See [the layout composition decision and verification boundary](layout-composition-spike.md) and its runnable experiment under `experiments/layout-composition/`.
 
-The first route-contract proposal maps `index.html` files in `src/pages/` to slash-terminated URLs and matching output directories. It excludes dynamic routes and requires lower-case ASCII kebab-case folders for portability. The current vertical slice uses one manifest for the local server and static build; nineteen product tests cover route and URL validation, directory and base-path configuration, layout composition, builds, server behavior, automatic dev-server refresh after file changes, and serving a prefixed build through a reference static-mount adapter. The adapter verifies the build artifact contract, not a real provider; provider-specific deep-link and custom-404 behavior remain unverified. The dev watcher depends on filesystem notifications and reloads open pages through a development-only same-origin script and EventSource connection; a page’s Content Security Policy must allow both. See the [proposed route contract](route-contract.md), [configuration contract](configuration-contract.md), [base-path contract](base-path-contract.md), and `experiments/route-contract/`.
+The first route-contract proposal maps `index.html` files in `src/pages/` to slash-terminated URLs and matching output directories. It excludes dynamic routes and requires lower-case ASCII kebab-case folders for portability. The current vertical slice uses one manifest for the local server and static build; twenty-two product tests cover route and URL validation, directory and base-path configuration, layout composition, builds, server behavior, automatic dev-server refresh after file changes, and serving a prefixed build through a reference static-mount adapter. The adapter verifies the build artifact contract, not a real provider; provider-specific deep-link and custom-404 behavior remain unverified. The dev watcher depends on filesystem notifications and reloads open pages through a development-only same-origin script and EventSource connection; a page’s Content Security Policy must allow both. See the [proposed route contract](route-contract.md), [configuration contract](configuration-contract.md), [base-path contract](base-path-contract.md), and `experiments/route-contract/`.
 
 ## Reliability and performance bar
 
@@ -133,12 +133,9 @@ A new user can create a small site, understand where pages go, run it locally, b
 
 ## Open decisions before the first release
 
-1. Is requiring complete HTML source documents a better beginner experience than also accepting body fragments?
-2. Does the parsed and serialized output preserve every construct users reasonably expect, and is formatting normalization an acceptable trade-off?
-3. Should route folders support Unicode, or stay ASCII-only for the first release?
-4. Which static host should be used to verify deep links, canonical redirects, and 404 behavior?
-5. Which concrete Node.js versions will the first release support?
-6. What name and npm package name are available and appropriate? Keep these undecided until the scope and identity are clearer.
+1. Should route folders support Unicode, or stay ASCII-only for the first release?
+2. Which static host should be used to verify deep links, canonical redirects, and 404 behavior? The reference static-mount test verifies the artifact contract but is not a provider deployment.
+3. What name and npm package name are available and appropriate? Keep these undecided until the scope and identity are clearer.
 
 ## Research references
 

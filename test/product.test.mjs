@@ -319,7 +319,10 @@ test('validates full HTML documents even when no layout is configured', async (t
   const root = await makeProject(t, { withLayout: false });
   await checkSite(root);
   await writeFile(path.join(root, 'src', 'pages', 'about', 'index.html'), '<h1>Only a fragment</h1>');
-  await assert.rejects(checkSite(root), /complete HTML document/);
+  await assert.rejects(
+    checkSite(root),
+    /Invalid page about\/index\.html: Page about\/index\.html must be a complete HTML document/,
+  );
 });
 
 test('composes page metadata and body into the shared layout', () => {
@@ -329,6 +332,47 @@ test('composes page metadata and body into the shared layout', () => {
   assert.match(output, /<header>Shared header<\/header>/);
   assert.match(output, /<h1>About page<\/h1>/);
   assert.doesNotMatch(output, /vjs:(head|content)/);
+});
+
+test('composes representative HTML without corrupting scripts, styles, SVG, comments, or Unicode', () => {
+  const richPage = page(
+    'Rich page',
+    '<!-- retain this comment --><svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"></circle></svg>' +
+      '<script>if (1 < 2) window.ready = true;</script><noscript><p>JavaScript is optional.</p></noscript>' +
+      '<p>こんにちは, café &amp; tea</p>',
+  ).replace('</head>', '<style>body { color: rgb(1, 2, 3); }</style></head>');
+  const output = composeLayout(layout, richPage);
+
+  assert.match(output, /<!-- retain this comment -->/);
+  assert.match(output, /if \(1 < 2\) window\.ready = true;/);
+  assert.match(output, /<style>body \{ color: rgb\(1, 2, 3\); \}<\/style>/);
+  assert.match(output, /<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"><\/circle><\/svg>/);
+  assert.match(output, /<noscript><p>JavaScript is optional\.<\/p><\/noscript>/);
+  assert.match(output, /こんにちは, café &amp; tea/);
+});
+
+test('deduplicates matching document metadata and rejects conflicts', () => {
+  const output = composeLayout(layout, page('About', '<h1>About page</h1>'));
+  assert.equal((output.match(/<meta charset=/g) ?? []).length, 1);
+  assert.equal((output.match(/<meta name="viewport"/g) ?? []).length, 1);
+
+  const conflictingViewport = page('About', '<h1>About page</h1>').replace(
+    'content="width=device-width, initial-scale=1"',
+    'content="width=device-width, initial-scale=2"',
+  );
+  assert.throws(() => composeLayout(layout, conflictingViewport), /conflicting <meta viewport>/);
+});
+
+test('layout validation errors identify the page and layout source paths', async (t) => {
+  const root = await makeProject(t);
+  await writeFile(
+    path.join(root, 'src', 'pages', '_layout.html'),
+    layout.replace('<!-- vjs:head -->', '<!-- vjs:hed -->\n  <!-- vjs:head -->'),
+  );
+  await assert.rejects(
+    checkSite(root),
+    /Could not compose index\.html with _layout\.html: Unknown layout marker/,
+  );
 });
 
 test('without a layout, build preserves source HTML and emits a built-in 404 page', async (t) => {

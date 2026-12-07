@@ -524,15 +524,27 @@ test('serves pages, redirects, assets, 404s, and method errors from the shared m
   const address = server.address();
   assert.ok(address && typeof address === 'object');
   const base = `http://127.0.0.1:${address.port}`;
+  const requestRawPath = (requestPath) => new Promise((resolve, reject) => {
+    const request = httpRequest({ hostname: '127.0.0.1', port: address.port, path: requestPath }, (response) => {
+      const chunks = [];
+      response.on('data', (chunk) => chunks.push(chunk));
+      response.once('end', () => resolve({
+        statusCode: response.statusCode,
+        body: Buffer.concat(chunks).toString('utf8'),
+      }));
+    });
+    request.once('error', reject);
+    request.end();
+  });
 
   const home = await fetch(`${base}/`);
   assert.equal(home.status, 200);
   const homeBody = await home.text();
   assert.match(homeBody, /<h1>Home page<\/h1>/);
 
-  const encodedDevClient = await fetch(`${base}/%5F%5Fvjsrouter/client.js`);
-  assert.equal(encodedDevClient.status, 200, 'percent-encoded unreserved characters must resolve consistently for dev endpoints');
-  assert.match(await encodedDevClient.text(), /new EventSource/);
+  const encodedDevClient = await requestRawPath('/%5F%5Fvjsrouter/client.js');
+  assert.equal(encodedDevClient.statusCode, 200, 'percent-encoded unreserved characters must resolve consistently for dev endpoints');
+  assert.match(encodedDevClient.body, /new EventSource/);
 
   const head = await fetch(`${base}/`, { method: 'HEAD' });
   assert.equal(head.status, 200);
@@ -542,17 +554,9 @@ test('serves pages, redirects, assets, 404s, and method errors from the shared m
   const badPath = await fetch(`${base}/bad%2Fsegment/`);
   assert.equal(badPath.status, 400);
 
-  const requestRawPath = (requestPath) => new Promise((resolve, reject) => {
-    const request = httpRequest({ hostname: '127.0.0.1', port: address.port, path: requestPath }, (response) => {
-      response.resume();
-      response.once('end', () => resolve(response.statusCode));
-    });
-    request.once('error', reject);
-    request.end();
-  });
-  assert.equal(await requestRawPath('/%2e%2e/assets/site.css'), 400,
+  assert.equal((await requestRawPath('/%2e%2e/assets/site.css')).statusCode, 400,
     'encoded dot segments must be rejected before URL normalization can route them to an asset');
-  assert.equal(await requestRawPath('/%2e%2e/__vjsrouter/client.js'), 400,
+  assert.equal((await requestRawPath('/%2e%2e/__vjsrouter/client.js')).statusCode, 400,
     'encoded dot segments must not alias the development client endpoint');
 
   const redirect = await fetch(`${base}/about?from=nav`, { redirect: 'manual' });
@@ -568,9 +572,9 @@ test('serves pages, redirects, assets, 404s, and method errors from the shared m
   assert.equal(asset.headers.get('content-type'), 'text/css; charset=utf-8');
   assert.equal(await asset.text(), 'body { color: #123; }');
 
-  const percentEncodedAsset = await fetch(`${base}/assets/%73ite.css`);
-  assert.equal(percentEncodedAsset.status, 200, 'percent-encoded unreserved path characters must resolve to the same asset');
-  assert.equal(await percentEncodedAsset.text(), 'body { color: #123; }');
+  const percentEncodedAsset = await requestRawPath('/assets/%73ite.css');
+  assert.equal(percentEncodedAsset.statusCode, 200, 'percent-encoded unreserved path characters must resolve to the same asset');
+  assert.equal(percentEncodedAsset.body, 'body { color: #123; }');
   assert.equal((await fetch(`${base}/assets/site.css/`)).status, 404,
     'a trailing slash must not turn an asset URL into an exact file match');
 

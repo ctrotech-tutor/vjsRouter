@@ -64,12 +64,8 @@ The implemented route contract is covered by tests for:
 - Development-server redirects and 404 status codes.
 - A built directory tree that serves the expected deep links on at least one conventional static server.
 
-## Remaining decisions
+## Related guides
 
-1. Which static host(s) will be used for the first end-to-end deployment test?
-2. Does the first public release need aliases/redirect configuration, or is the one canonical filesystem mapping sufficient?
-
-## Related design notes
-
-- [Initial product brief](initial-product-brief.md)
-- [Layout composition spike](layout-composition-spike.md)
+- [Configuration options](configuration-contract.md)
+- [Base-path behavior](base-path-contract.md)
+- [Deploy a generated site](../deployment.md)

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-labelledby="title">
+  <title id="title">{{PROJECT_NAME_HTML}} mark</title>
+  <rect width="48" height="48" rx="14" fill="#174f45"/>
+  <path d="M10 13h8l6 17 6-17h8L28 36h-8L10 13Z" fill="#f4f0e6"/>
+</svg>

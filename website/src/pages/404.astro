@@ -1,0 +1,22 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { docsHref, homeHref, documentHref } from '../data/docs';
+---
+<SiteLayout title="Page not found" description="This page is not in the vjsRouter field guide." noindex>
+  <section class="not-found">
+    <p class="eyebrow">404 / NOT FOUND</p>
+    <h1>This route<br /><em>isn’t here.</em></h1>
+    <p>The address may have changed, or the page may never have existed. Start again from the guide or jump straight to the getting-started page.</p>
+    <div class="actions">
+      <a class="primary" href={docsHref}>Browse the documentation <span aria-hidden="true">↗</span></a>
+      <a class="secondary" href={documentHref('getting-started')}>Getting started <span aria-hidden="true">→</span></a>
+      <a class="secondary" href={homeHref}>Home <span aria-hidden="true">→</span></a>
+    </div>
+  </section>
+</SiteLayout>
+<style>
+  .not-found { width: min(calc(100% - 3rem), 760px); min-height: 65vh; margin: 0 auto; display: flex; flex-direction: column; justify-content: center; padding: 5rem 0; }
+  .not-found .eyebrow { color: #73806f; }.not-found h1 { margin: 1.2rem 0; font: 650 clamp(3.5rem, 9vw, 6.5rem)/0.9 "Space Grotesk Variable", sans-serif; letter-spacing: -0.08em; }.not-found h1 em { color: #e76f51; font-style: normal; }
+  .not-found > p:not(.eyebrow) { max-width: 55ch; color: #69726c; font-size: 1rem; line-height: 1.7; }.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; margin-top: 1.5rem; }.primary, .secondary { display: inline-flex; align-items: center; gap: 0.8rem; text-decoration: none; }.primary { min-height: 48px; border-radius: 0.35rem; background: #18211e; padding: 0.75rem 1rem; color: #f2f1e8; font-weight: 600; }.secondary { color: #294bb8; font-size: 0.88rem; }.primary:hover, .secondary:hover { text-decoration: underline; text-underline-offset: 4px; }
+  @media (max-width: 600px) { .not-found { width: min(calc(100% - 1.5rem), 760px); min-height: 58vh; } }
+</style>

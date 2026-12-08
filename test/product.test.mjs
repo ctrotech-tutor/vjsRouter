@@ -21,6 +21,7 @@ import { normalizeRequestPath, resolveRoute } from '../lib/routes/resolve.js';
 import { startDevServer } from '../lib/dev-server/server.js';
 import { DevSiteState, startSiteWatcher } from '../lib/dev-server/watch.js';
 
+const packageManifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const layout = `<!doctype html>
 <html lang="en">
 <head>
@@ -191,7 +192,7 @@ test('CLI help, version, and usage failures keep exit codes and output channels 
   const versionResult = runCli(root, ['--version']);
   assert.ifError(versionResult.error);
   assert.equal(versionResult.status, 0, versionResult.stderr);
-  assert.equal(versionResult.stdout, 'vjsrouter 0.1.0\n');
+  assert.equal(versionResult.stdout, `vjsrouter ${packageManifest.version}\n`);
   assert.equal(versionResult.stderr, '');
 
   const unknownCommand = runCli(root, ['unknown-command']);

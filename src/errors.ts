@@ -4,6 +4,7 @@ export type UserErrorCode =
   | 'INVALID_PORT'
   | 'CLI_USAGE'
   | 'CLI_VERSION'
+  | 'CLI_INIT'
   | 'DEV_SERVER_START_FAILED'
   | 'INVALID_ROUTE_PATH'
   | 'INVALID_PROJECT_TREE'

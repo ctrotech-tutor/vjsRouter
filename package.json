@@ -1,6 +1,6 @@
 {
   "name": "vjsrouter",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": false,
   "license": "MIT",
   "homepage": "https://vjsrouter.vercel.app/",
@@ -8,7 +8,7 @@
   "author": "Odejobi Abiola Samuel",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ctrotech-tutor/vjsRouter.git"
+    "url": "git+https://github.com/ctrotech-tutor/vjsRouter.git"
   },
   "bugs": {
     "url": "https://github.com/ctrotech-tutor/vjsRouter/issues"
@@ -30,11 +30,18 @@
     "node": ">=22.18.0"
   },
   "bin": {
-    "vjsrouter": "./lib/cli.js"
+    "vjsrouter": "lib/cli.js"
   },
   "files": [
     "lib/",
+    "templates/starter/",
     "docs/getting-started.md",
+    "docs/project-model.md",
+    "docs/cli-reference.md",
+    "docs/layouts-and-html.md",
+    "docs/development-server.md",
+    "docs/deployment.md",
+    "docs/troubleshooting.md",
     "docs/design/route-contract.md",
     "docs/design/configuration-contract.md",
     "docs/design/base-path-contract.md"

@@ -6,12 +6,12 @@ import { documentation, docsHref, documentHref } from '../data/docs';
   <section class="hero grid-paper">
     <div class="hero-inner">
       <div class="hero-copy">
-        <p class="eyebrow hero-label"><span class="status-dot"></span> A field guide to vjsRouter · v0.1 is in development</p>
+        <p class="eyebrow hero-label"><span class="status-dot"></span> STATIC-FIRST ROUTING FOR ORDINARY HTML</p>
         <h1>Let the <span>file tree</span><br />do the routing.</h1>
-        <p class="hero-deck">A small, static-first way to organize multi-page sites with ordinary HTML. Build locally. Ship files. Keep the browser out of the routing business.</p>
+        <p class="hero-deck">Turn full HTML documents into clean routes, a live local workflow, and a directory of static files. No browser-side router. No production server.</p>
         <div class="hero-actions">
-          <a class="button-primary" href={docsHref}>Read the field guide <span aria-hidden="true">↗</span></a>
-          <a class="button-quiet" href="https://github.com/ctrotech-tutor/vjsRouter" target="_blank" rel="noreferrer">Explore the source <span aria-hidden="true">↗</span></a>
+          <a class="button-primary" href={documentHref('getting-started')}>Build your first site <span aria-hidden="true">↗</span></a>
+          <a class="button-quiet" href={docsHref}>Browse the documentation <span aria-hidden="true">→</span></a>
         </div>
         <div class="hero-footnote"><span class="eyebrow">HTML in</span><span class="hero-rule"></span><span class="eyebrow">static files out</span></div>
       </div>
@@ -42,6 +42,12 @@ import { documentation, docsHref, documentHref } from '../data/docs';
     <div class="hero-ticker"><span>01 — DISCOVER</span><span>02 — SERVE</span><span>03 — BUILD</span><span>PLAIN HTML / STATIC OUTPUT</span></div>
   </section>
 
+  <aside class="release-note" aria-label="Package availability">
+    <span class="release-note-mark" aria-hidden="true">i</span>
+    <p><strong>vjsrouter 0.1.0 is live on npm.</strong> Install it in your project and follow the guide to build your first site. To test newer unreleased source changes, use the local tarball workflow.</p>
+    <a href={documentHref('getting-started')}>Get started <span aria-hidden="true">→</span></a>
+  </aside>
+
   <section class="manifest-section">
     <div class="section-shell manifest-grid">
       <div class="section-intro">
@@ -64,7 +70,7 @@ import { documentation, docsHref, documentHref } from '../data/docs';
 
   <section class="two-modes">
     <div class="section-shell">
-      <div class="modes-heading"><p class="eyebrow section-marker">02 / Two modes, one manifest</p><h2>Build locally.<br />Deploy <em>anywhere.</em></h2></div>
+      <div class="modes-heading"><p class="eyebrow section-marker">02 / Two modes, one manifest</p><h2>Build locally.<br />Ship <em>static files.</em></h2></div>
       <div class="mode-grid">
         <article class="mode-card mode-dev">
           <div class="mode-top"><span class="eyebrow">01 / Development</span><span class="mode-icon">↗</span></div>
@@ -93,9 +99,9 @@ import { documentation, docsHref, documentHref } from '../data/docs';
     <div class="section-shell">
       <div class="docs-heading"><div><p class="eyebrow section-marker">04 / Field notes</p><h2>Find your way <em>around.</em></h2></div><a class="text-link" href={docsHref}>All documentation <span aria-hidden="true">→</span></a></div>
       <div class="doc-card-grid">
-        {documentation.map((doc) => (
+        {documentation.map((doc, index) => (
           <a class="doc-card" href={documentHref(doc.id)}>
-            <span class="eyebrow">{doc.eyebrow}</span>
+            <span class="eyebrow">{String(index + 1).padStart(2, '0')} / {doc.section}</span>
             <h3>{doc.title}</h3>
             <p>{doc.summary}</p>
             <span class="card-arrow" aria-hidden="true">↗</span>
@@ -136,6 +142,9 @@ import { documentation, docsHref, documentHref } from '../data/docs';
   .legend-dot { display: inline-block; width: 7px; height: 7px; margin-right: 0.3rem; border-radius: 50%; }.legend-dot.moss { background: #d7f36a; }.legend-dot.coral { background: #e76f51; }.legend-dot.blue { background: #7890ff; }
   .hero-ticker { display: flex; justify-content: space-between; border-top: 1px solid #354139; padding: 0.85rem max(1.5rem, calc((100vw - var(--page-width)) / 2)); color: #758178; font: 0.61rem "IBM Plex Mono", monospace; letter-spacing: 0.08em; }
   .section-shell { width: min(calc(100% - 3rem), 1140px); margin: 0 auto; }
+  .release-note { width: min(calc(100% - 3rem), 1140px); display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.9rem; margin: 1.2rem auto 0; border: 1px solid #d2d3c8; border-radius: 0.55rem; padding: 0.85rem 1rem; color: #566159; }
+  .release-note-mark { display: grid; place-items: center; width: 1.35rem; height: 1.35rem; border: 1px solid #9ba48f; border-radius: 50%; color: #66715c; font: 0.72rem "IBM Plex Mono", monospace; }
+  .release-note p { margin: 0; font-size: 0.8rem; line-height: 1.5; }.release-note strong { color: #18211e; }.release-note a { color: #294bb8; font-size: 0.76rem; font-weight: 600; text-decoration: none; white-space: nowrap; }.release-note a:hover { text-decoration: underline; text-underline-offset: 3px; }
   .manifest-section { padding: clamp(5rem, 9vw, 8rem) 0; }
   .manifest-grid { display: grid; grid-template-columns: 0.75fr 1.25fr; gap: clamp(3rem, 8vw, 8rem); align-items: center; }
   .section-marker { color: #68736d; }
@@ -183,9 +192,11 @@ import { documentation, docsHref, documentHref } from '../data/docs';
   @media (max-width: 900px) {
     .hero-inner { grid-template-columns: 1fr; padding-top: 5rem; }.hero-copy { max-width: 760px; }.route-figure { width: min(100%, 610px); justify-self: end; }
     .manifest-grid { grid-template-columns: 1fr; gap: 2.5rem; }.section-intro { max-width: 650px; }.doc-card-grid { grid-template-columns: repeat(2, 1fr); }
+    .release-note { grid-template-columns: auto 1fr; }.release-note a { grid-column: 2; }
   }
   @media (max-width: 600px) {
-    .hero-inner, .section-shell { width: min(calc(100% - 1.5rem), 1140px); }.hero-inner { gap: 2.4rem; padding: 4rem 0 3rem; }
+    .hero-inner, .section-shell, .release-note { width: min(calc(100% - 1.5rem), 1140px); }.hero-inner { gap: 2.4rem; padding: 4rem 0 3rem; }
+    .release-note { align-items: start; gap: 0.6rem; }.release-note-mark { margin-top: 0.05rem; }.release-note p { font-size: 0.76rem; }.release-note a { font-size: 0.72rem; }
     .hero h1 { font-size: clamp(3.2rem, 15vw, 5.1rem); }.hero-ticker { overflow: hidden; gap: 2rem; white-space: nowrap; }.hero-ticker span:last-child { display: none; }
     .route-figure { padding: 0.8rem; transform: none; }.figure-legend { gap: 0.7rem; font-size: 0.54rem; }.label-main { font-size: 12px; }
     .tree-row { grid-template-columns: 32px minmax(0, 1fr) 14px minmax(52px, 0.42fr); gap: 0.35rem; padding: 0.8rem 0.65rem; }.tree-row code { font-size: 0.58rem; }.tree-card-head, .tree-caption { padding-left: 0.7rem; padding-right: 0.7rem; }

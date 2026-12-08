@@ -30,7 +30,7 @@ The `website/vercel.json` file pins the Astro framework, install/build/dev comma
 
 The Astro config defaults to `DOCS_BASE=/` and uses `https://vjsrouter.vercel.app` as the canonical site URL. Leave those defaults for the Vercel production project. If Vercel assigns a different domain, set `DOCS_SITE` to that canonical origin. `DOCS_BASE` remains available for isolated base-path tests and non-root deployments.
 
-Once the project is connected and the domain is assigned, Vercel can build Preview deployments for branches and deploy Production from `main`. Check the first deployment at `/`, `/docs/`, `/docs/getting-started/`, and a missing route before sharing the URL.
+Once the project is connected and the domain is assigned, enable Git deployments in the Vercel project's **Settings → Git** so pushes to `main` publish new Production builds (and branch pushes can create Previews). Until that is enabled, redeploy `main` manually after docs changes. Check `/`, `/docs/`, `/docs/getting-started/`, and a missing route after deployment.
 
 ## Base-path checks
 

@@ -43,7 +43,7 @@ test('packed package installs in an isolated consumer and its CLI checks and bui
   await mkdir(packageSourceDirectory);
   await mkdir(consumerDirectory);
 
-  for (const entry of ['README.md', 'docs', 'node_modules', 'package-lock.json', 'package.json', 'scripts', 'src', 'tsconfig.json']) {
+  for (const entry of ['LICENSE', 'README.md', 'docs', 'node_modules', 'package-lock.json', 'package.json', 'scripts', 'src', 'tsconfig.json']) {
     await cp(path.join(repositoryRoot, entry), path.join(packageSourceDirectory, entry), { recursive: true });
   }
   await assert.rejects(access(path.join(packageSourceDirectory, 'lib')), { code: 'ENOENT' });
@@ -55,7 +55,28 @@ test('packed package installs in an isolated consumer and its CLI checks and bui
   assert.ok(packed?.filename, 'npm pack should report the generated tarball filename.');
   assert.ok(packed.files.some(({ path: file }) => file === 'lib/cli.js'), 'the tarball must contain the CLI entry point.');
   assert.ok(packed.files.some(({ path: file }) => file === 'lib/build/build.js'), 'the tarball must contain build implementation code.');
-  assert.ok(packed.files.some(({ path: file }) => file === 'docs/design/route-contract.md'), 'the tarball must contain the route documentation.');
+  const packedPaths = new Set(packed.files.map(({ path: file }) => file));
+  assert.ok(packedPaths.has('LICENSE'), 'the tarball must include the selected license text.');
+  for (const requiredFile of [
+    'docs/getting-started.md',
+    'docs/design/route-contract.md',
+    'docs/design/configuration-contract.md',
+    'docs/design/base-path-contract.md',
+  ]) {
+    assert.ok(packedPaths.has(requiredFile), `the tarball must contain ${requiredFile}.`);
+  }
+  for (const internalFile of [
+    'docs/design/project-status.md',
+    'docs/design/initial-product-brief.md',
+    'docs/design/performance-benchmark.md',
+    'docs/design/layout-composition-spike.md',
+  ]) {
+    assert.equal(packedPaths.has(internalFile), false, `the tarball must exclude internal document ${internalFile}.`);
+  }
+  const readme = await readFile(path.join(packageSourceDirectory, 'README.md'), 'utf8');
+  for (const [, linkedFile] of readme.matchAll(/\]\((docs\/[^)#]+\.md)\)/g)) {
+    assert.ok(packedPaths.has(linkedFile), `README links to ${linkedFile}, which must be present in the tarball.`);
+  }
 
   const tarballPath = path.join(packDirectory, packed.filename);
   await writeFile(path.join(consumerDirectory, 'package.json'), JSON.stringify({
@@ -78,6 +99,13 @@ test('packed package installs in an isolated consumer and its CLI checks and bui
     'utf8',
   ));
   assert.equal(installedManifest.bin.vjsrouter, './lib/cli.js');
+  assert.equal(installedManifest.private, true, 'the package stays private until the owner separately authorizes publication.');
+  assert.equal(installedManifest.license, 'MIT');
+  assert.match(await readFile(path.join(consumerDirectory, 'node_modules', 'vjsrouter', 'LICENSE'), 'utf8'), /^MIT License\r?\n\r?\nCopyright © 2026 Odejobi Abiola Samuel/m);
+  assert.equal(installedManifest.repository.url, 'https://github.com/ctrotech-tutor/vjsRouter.git');
+  assert.equal(installedManifest.author, 'Odejobi Abiola Samuel');
+  assert.deepEqual(installedManifest.publishConfig, { access: 'public', provenance: true });
+  assert.match(installedManifest.description, /static-first.*vanilla HTML sites/i);
   for (const versionCommand of ['--version', '-v', 'version']) {
     const versionOutput = runNpm([
       'exec', '--prefix', consumerDirectory, '--', 'vjsrouter', versionCommand,

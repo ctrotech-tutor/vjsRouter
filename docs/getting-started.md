@@ -215,6 +215,19 @@ npm run build
 
 Open `/` and `/about/` in the local server. The links use normal browser navigation; no client-side router is required. On a static host that supports directory indexes, the corresponding built pages are available at `/` and `/about/`.
 
+### Diagnosing common project errors
+
+`check` and `build` exit nonzero when the project is invalid and print the actionable message to stderr. Common examples:
+
+| Message excerpt | What to check |
+| --- | --- |
+| `Pages directory not found: … Create …/index.html to get started.` | Confirm `pagesDirectory` points at the intended source tree and add its root `index.html`. |
+| `Invalid page … must be a complete HTML document with a doctype, <html>, <head>, and <body>.` | Make the page a complete document rather than an HTML fragment. Each page also needs exactly one `<title>`. |
+| `vjsrouter.config.json: "basePath" segments must use lower-case ASCII letters and digits…` | Use a URL prefix such as `/manual/`; do not put a host name, query, fragment, percent escape, or uppercase segment in `basePath`. |
+| `A build for … is already running or left an interrupted lock…` | First confirm no build is active. If a build was interrupted, follow the recovery instructions in the [configuration reference](design/configuration-contract.md) before removing the lock; never delete it while a build may still be running. |
+
+The CLI intentionally prints concise human messages rather than internal diagnostic codes. The codes and context are implementation details, not a programmatic API.
+
 ## Optional: deploy below a host path
 
 By default, the generated site assumes it is mounted at the host root. If you plan to serve it under a path such as `https://example.test/manual/`, create `vjsrouter.config.json` in the site root:

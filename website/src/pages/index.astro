@@ -1,0 +1,195 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { documentation, docsHref, documentHref } from '../data/docs';
+---
+<SiteLayout title="A small router for ordinary HTML" description="Static-first file-based routes, a local dev server, and a static build—without a browser-side router.">
+  <section class="hero grid-paper">
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <p class="eyebrow hero-label"><span class="status-dot"></span> A field guide to vjsRouter · v0.1 is in development</p>
+        <h1>Let the <span>file tree</span><br />do the routing.</h1>
+        <p class="hero-deck">A small, static-first way to organize multi-page sites with ordinary HTML. Build locally. Ship files. Keep the browser out of the routing business.</p>
+        <div class="hero-actions">
+          <a class="button-primary" href={docsHref}>Read the field guide <span aria-hidden="true">↗</span></a>
+          <a class="button-quiet" href="https://github.com/ctrotech-tutor/vjsRouter" target="_blank" rel="noreferrer">Explore the source <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="hero-footnote"><span class="eyebrow">HTML in</span><span class="hero-rule"></span><span class="eyebrow">static files out</span></div>
+      </div>
+      <div class="route-figure" aria-label="A route tree maps source pages to canonical URLs">
+        <div class="figure-header"><span class="eyebrow">One source tree</span><span class="figure-index">FIG. 01</span></div>
+        <svg viewBox="0 0 580 360" role="img" aria-labelledby="route-diagram-title route-diagram-desc">
+          <title id="route-diagram-title">Source paths become site routes</title>
+          <desc id="route-diagram-desc">A pages directory branches to about and guide directories, which resolve to the canonical about and guide routes.</desc>
+          <path class="wire" d="M108 82h58v87h58m-58-87v188h58m58-101h55m-55 101h55m78-101h47m-47 101h47" />
+          <circle class="node node-moss" cx="108" cy="82" r="8" />
+          <circle class="node node-moss" cx="224" cy="169" r="8" />
+          <circle class="node node-moss" cx="224" cy="270" r="8" />
+          <circle class="node node-coral" cx="389" cy="169" r="8" />
+          <circle class="node node-coral" cx="389" cy="270" r="8" />
+          <text class="label-muted" x="31" y="55">SOURCE</text>
+          <text class="label-main" x="130" y="88">pages/</text>
+          <text class="label-main" x="246" y="175">about/</text>
+          <text class="label-main" x="246" y="276">guide/</text>
+          <text class="label-muted" x="346" y="55">URL</text>
+          <text class="label-main" x="410" y="175">/about/</text>
+          <text class="label-main" x="410" y="276">/guide/</text>
+          <text class="label-muted" x="31" y="333">A PATH IS A PROMISE.</text>
+          <text class="label-muted" x="392" y="333">NO CLIENT ROUTER.</text>
+        </svg>
+        <div class="figure-legend"><span><i class="legend-dot moss"></i> source path</span><span><i class="legend-dot coral"></i> canonical URL</span></div>
+      </div>
+    </div>
+    <div class="hero-ticker"><span>01 — DISCOVER</span><span>02 — SERVE</span><span>03 — BUILD</span><span>PLAIN HTML / STATIC OUTPUT</span></div>
+  </section>
+
+  <section class="manifest-section">
+    <div class="section-shell manifest-grid">
+      <div class="section-intro">
+        <p class="eyebrow section-marker">01 / The contract</p>
+        <h2>Your tree is the map.<br /><em>Nothing hidden.</em></h2>
+        <p>Every route starts with a familiar <code>index.html</code>. vjsRouter uses the same discovered manifest in development and in production builds, so what you test locally is what you ship.</p>
+        <a class="text-link" href={documentHref('design/route-contract')}>See the route rules <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="tree-card" aria-label="Example source, URL, and output mapping">
+        <div class="tree-card-head"><span class="eyebrow">A tiny site</span><span class="tree-dot-row"><i></i><i></i><i></i></span></div>
+        <div class="tree-row"><span class="tree-kind">SRC</span><code>src/pages/index.html</code><span class="tree-arrow">→</span><code class="tree-result">/</code></div>
+        <div class="tree-row"><span class="tree-kind">SRC</span><code>src/pages/about/index.html</code><span class="tree-arrow">→</span><code class="tree-result">/about/</code></div>
+        <div class="tree-row"><span class="tree-kind">SRC</span><code>src/pages/guide/index.html</code><span class="tree-arrow">→</span><code class="tree-result">/guide/</code></div>
+        <div class="tree-row"><span class="tree-kind output">OUT</span><code>dist/about/index.html</code><span class="tree-arrow">←</span><code class="tree-result">/about/</code></div>
+        <div class="tree-row"><span class="tree-kind output">OUT</span><code>dist/guide/index.html</code><span class="tree-arrow">←</span><code class="tree-result">/guide/</code></div>
+        <div class="tree-caption"><span>FILE SYSTEM</span><span>CANONICAL URL</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="two-modes">
+    <div class="section-shell">
+      <div class="modes-heading"><p class="eyebrow section-marker">02 / Two modes, one manifest</p><h2>Build locally.<br />Deploy <em>anywhere.</em></h2></div>
+      <div class="mode-grid">
+        <article class="mode-card mode-dev">
+          <div class="mode-top"><span class="eyebrow">01 / Development</span><span class="mode-icon">↗</span></div>
+          <h3>Fast feedback.<br />Real routes.</h3>
+          <p>A small local server watches your pages and public files. Save a valid change and the browser updates; break a document and the server tells you what needs attention.</p>
+          <div class="terminal"><span class="terminal-prompt">$</span> npm run dev <span class="terminal-cursor"></span></div>
+        </article>
+        <article class="mode-card mode-build">
+          <div class="mode-top"><span class="eyebrow">02 / Production</span><span class="mode-icon">↓</span></div>
+          <h3>Just files.<br />No runtime.</h3>
+          <p>Build a directory of clean-URL HTML and copied assets. Serve the output from a static host, CDN, object store, or any place that can return files.</p>
+          <div class="terminal"><span class="terminal-prompt">$</span> npm run build <span class="terminal-cursor"></span></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="start-strip grid-paper">
+    <div class="section-shell start-inner">
+      <div><p class="eyebrow section-marker">03 / Start with the files</p><h2>HTML first.<br /><em>Framework optional.</em></h2><p>There’s no required component layer and no browser-side route interception. Keep your markup, styles, and scripts close to the platform.</p></div>
+      <div class="start-cta"><a class="button-dark" href={documentHref('getting-started')}>Build your first site <span aria-hidden="true">↗</span></a><small>Node.js 22.18+ · npm · plain HTML</small></div>
+    </div>
+  </section>
+
+  <section class="docs-preview">
+    <div class="section-shell">
+      <div class="docs-heading"><div><p class="eyebrow section-marker">04 / Field notes</p><h2>Find your way <em>around.</em></h2></div><a class="text-link" href={docsHref}>All documentation <span aria-hidden="true">→</span></a></div>
+      <div class="doc-card-grid">
+        {documentation.map((doc) => (
+          <a class="doc-card" href={documentHref(doc.id)}>
+            <span class="eyebrow">{doc.eyebrow}</span>
+            <h3>{doc.title}</h3>
+            <p>{doc.summary}</p>
+            <span class="card-arrow" aria-hidden="true">↗</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+</SiteLayout>
+
+<style>
+  .hero { position: relative; overflow: hidden; background-color: #18211e; color: #f2f1e8; }
+  .hero.grid-paper { background-image: linear-gradient(rgb(242 241 232 / 3.2%) 1px, transparent 1px), linear-gradient(90deg, rgb(242 241 232 / 3.2%) 1px, transparent 1px); background-size: 34px 34px; }
+  .hero-inner { width: min(calc(100% - 3rem), var(--page-width)); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(400px, 0.9fr); align-items: center; gap: clamp(2rem, 5vw, 5rem); padding: clamp(4.5rem, 10vw, 8.5rem) 0 clamp(4rem, 7vw, 6rem); }
+  .hero-copy { max-width: 620px; }
+  .hero-label { display: flex; align-items: center; gap: 0.6rem; color: #aeb9ac; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #d7f36a; box-shadow: 0 0 0 4px rgb(215 243 106 / 14%); }
+  .hero h1 { margin: 1.4rem 0 1.4rem; font: 650 clamp(3.6rem, 7vw, 6.8rem)/0.92 "Space Grotesk Variable", sans-serif; letter-spacing: -0.08em; }
+  .hero h1 span { color: #d7f36a; }
+  .hero-deck { max-width: 535px; color: #bdc7bc; font-size: clamp(1rem, 1.5vw, 1.2rem); line-height: 1.65; }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 1.25rem; align-items: center; margin-top: 2.2rem; }
+  .button-primary, .button-dark { display: inline-flex; align-items: center; justify-content: center; gap: 1.2rem; min-height: 52px; border: 1px solid #d7f36a; border-radius: 0.35rem; background: #d7f36a; padding: 0.8rem 1.1rem; color: #18211e; font-weight: 650; text-decoration: none; transition: transform 150ms ease, background 150ms ease; }
+  .button-primary:hover, .button-dark:hover { transform: translateY(-2px); background: #e1ff7d; }
+  .button-quiet { color: #e1e5dc; font-size: 0.85rem; text-decoration: none; }
+  .button-quiet:hover { color: #d7f36a; }
+  .hero-footnote { display: flex; align-items: center; gap: 0.8rem; margin-top: 3.5rem; color: #8b978c; }
+  .hero-rule { width: 44px; height: 1px; background: #536056; }
+  .route-figure { position: relative; border: 1px solid #3a453e; border-radius: 0.7rem; background: #202a25; padding: 1.1rem 1.2rem 0.9rem; box-shadow: 0 26px 80px rgb(0 0 0 / 20%); transform: rotate(1.1deg); }
+  .figure-header { display: flex; justify-content: space-between; color: #9ca79b; }
+  .figure-index { color: #667269; font: 0.65rem "IBM Plex Mono", monospace; }
+  .route-figure svg { width: 100%; margin-top: 0.7rem; }
+  .wire { fill: none; stroke: #667269; stroke-width: 1.5; stroke-dasharray: 4 5; }
+  .node { stroke: #202a25; stroke-width: 5; }
+  .node-moss { fill: #d7f36a; }.node-coral { fill: #e76f51; }.node-blue { fill: #7890ff; }
+  .label-main { fill: #f2f1e8; font: 14px "IBM Plex Mono", monospace; }
+  .label-muted { fill: #7e8b80; font: 9px "IBM Plex Mono", monospace; letter-spacing: 1.5px; }
+  .figure-legend { display: flex; gap: 1.1rem; border-top: 1px solid #3a453e; padding-top: 0.85rem; color: #aeb8ac; font: 0.62rem "IBM Plex Mono", monospace; }
+  .legend-dot { display: inline-block; width: 7px; height: 7px; margin-right: 0.3rem; border-radius: 50%; }.legend-dot.moss { background: #d7f36a; }.legend-dot.coral { background: #e76f51; }.legend-dot.blue { background: #7890ff; }
+  .hero-ticker { display: flex; justify-content: space-between; border-top: 1px solid #354139; padding: 0.85rem max(1.5rem, calc((100vw - var(--page-width)) / 2)); color: #758178; font: 0.61rem "IBM Plex Mono", monospace; letter-spacing: 0.08em; }
+  .section-shell { width: min(calc(100% - 3rem), 1140px); margin: 0 auto; }
+  .manifest-section { padding: clamp(5rem, 9vw, 8rem) 0; }
+  .manifest-grid { display: grid; grid-template-columns: 0.75fr 1.25fr; gap: clamp(3rem, 8vw, 8rem); align-items: center; }
+  .section-marker { color: #68736d; }
+  .section-intro h2, .modes-heading h2, .start-inner h2, .docs-heading h2 { margin: 1.2rem 0; font: 650 clamp(2.5rem, 5vw, 4rem)/0.98 "Space Grotesk Variable", sans-serif; letter-spacing: -0.075em; }
+  .section-intro h2 em, .modes-heading h2 em, .start-inner h2 em, .docs-heading h2 em { color: #6f7a73; font-style: normal; }
+  .section-intro > p:not(.eyebrow), .start-inner > div:first-child > p:not(.eyebrow) { color: #5f6a64; line-height: 1.7; }
+  .section-intro code { background: #e5e4d8; padding: 0.08rem 0.25rem; font: 0.85em "IBM Plex Mono", monospace; }
+  .text-link { display: inline-flex; align-items: center; gap: 0.7rem; margin-top: 1rem; color: #2849b4; font-size: 0.86rem; font-weight: 600; text-decoration: none; }
+  .text-link:hover { color: #c34e36; }
+  .tree-card { overflow: hidden; border: 1px solid #c9cbbf; border-radius: 0.7rem; background: #fbfaf4; box-shadow: 0 20px 60px rgb(37 46 40 / 7%); }
+  .tree-card-head { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #d9dace; padding: 1rem 1.25rem; color: #738078; }
+  .tree-dot-row { display: flex; gap: 0.25rem; }.tree-dot-row i { width: 7px; height: 7px; border-radius: 50%; background: #d5d6ca; }
+  .tree-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 22px minmax(70px, 0.52fr); gap: 0.7rem; align-items: center; padding: 0.88rem 1.25rem; border-bottom: 1px solid #e8e8dd; }
+  .tree-row code { overflow: hidden; color: #46534b; font: 0.71rem "IBM Plex Mono", monospace; text-overflow: ellipsis; white-space: nowrap; }
+  .tree-row .tree-result { color: #1d2c24; font-weight: 500; }
+  .tree-kind { color: #778079; font: 0.56rem "IBM Plex Mono", monospace; letter-spacing: 0.08em; }.tree-kind.output { color: #4668e8; }
+  .tree-arrow { color: #a2aa9d; text-align: center; }
+  .tree-caption { display: flex; justify-content: space-between; padding: 0.75rem 1.25rem; color: #9aa197; font: 0.57rem "IBM Plex Mono", monospace; letter-spacing: 0.08em; }
+  .two-modes { padding: clamp(5rem, 9vw, 8rem) 0; background: #e8e7dc; }
+  .modes-heading { display: flex; align-items: end; justify-content: space-between; gap: 2rem; margin-bottom: 2.8rem; }
+  .modes-heading h2 { margin-bottom: 0; }
+  .mode-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  .mode-card { min-height: 350px; display: flex; flex-direction: column; border-radius: 0.7rem; padding: clamp(1.5rem, 3vw, 2.6rem); }
+  .mode-dev { background: #fbfaf4; border: 1px solid #d3d4c8; }.mode-build { background: #d7f36a; }
+  .mode-top { display: flex; justify-content: space-between; color: #667169; }.mode-icon { color: #69746d; font-size: 1.25rem; }
+  .mode-card h3 { margin: 2.7rem 0 1rem; font: 650 clamp(1.9rem, 4vw, 3rem)/0.98 "Space Grotesk Variable", sans-serif; letter-spacing: -0.07em; }
+  .mode-card p { max-width: 43ch; color: #58635c; line-height: 1.65; }
+  .terminal { display: flex; gap: 0.55rem; align-items: center; margin-top: auto; border-radius: 0.35rem; background: #1c2723; padding: 0.8rem 1rem; color: #f2f1e8; font: 0.76rem "IBM Plex Mono", monospace; }
+  .terminal-prompt { color: #d7f36a; }.terminal-cursor { width: 7px; height: 14px; background: #e76f51; animation: blink 1.1s step-end infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .start-strip { padding: clamp(5rem, 9vw, 8rem) 0; background-color: #f2f1e8; }
+  .start-inner { display: flex; justify-content: space-between; align-items: center; gap: 3rem; }
+  .start-inner > div:first-child { max-width: 600px; }.start-inner h2 { margin-bottom: 1rem; }
+  .start-cta { display: grid; justify-items: start; gap: 0.8rem; }
+  .button-dark { background: #18211e; border-color: #18211e; color: #f2f1e8; }.button-dark:hover { background: #303b36; }
+  .start-cta small { color: #777f76; font: 0.62rem "IBM Plex Mono", monospace; }
+  .docs-preview { padding: clamp(4rem, 8vw, 7rem) 0; background: #fbfaf4; }
+  .docs-heading { display: flex; justify-content: space-between; align-items: end; gap: 2rem; margin-bottom: 2rem; }.docs-heading h2 { margin-bottom: 0; }
+  .docs-heading .text-link { margin-bottom: 0.4rem; }
+  .doc-card-grid { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid #c9cbbf; border-left: 1px solid #c9cbbf; }
+  .doc-card { position: relative; min-height: 240px; display: flex; flex-direction: column; border-right: 1px solid #c9cbbf; border-bottom: 1px solid #c9cbbf; padding: 1.3rem; color: inherit; text-decoration: none; transition: background 150ms ease, transform 150ms ease; }
+  .doc-card:hover { background: #f0efe4; }
+  .doc-card .eyebrow { color: #788179; }.doc-card h3 { margin: 2.5rem 0 0.5rem; font: 650 1.35rem "Space Grotesk Variable", sans-serif; letter-spacing: -0.04em; }
+  .doc-card p { margin: 0; color: #657069; font-size: 0.83rem; line-height: 1.5; }.card-arrow { position: absolute; right: 1.2rem; top: 1.1rem; color: #c34e36; }
+  @media (max-width: 900px) {
+    .hero-inner { grid-template-columns: 1fr; padding-top: 5rem; }.hero-copy { max-width: 760px; }.route-figure { width: min(100%, 610px); justify-self: end; }
+    .manifest-grid { grid-template-columns: 1fr; gap: 2.5rem; }.section-intro { max-width: 650px; }.doc-card-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 600px) {
+    .hero-inner, .section-shell { width: min(calc(100% - 1.5rem), 1140px); }.hero-inner { gap: 2.4rem; padding: 4rem 0 3rem; }
+    .hero h1 { font-size: clamp(3.2rem, 15vw, 5.1rem); }.hero-ticker { overflow: hidden; gap: 2rem; white-space: nowrap; }.hero-ticker span:last-child { display: none; }
+    .route-figure { padding: 0.8rem; transform: none; }.figure-legend { gap: 0.7rem; font-size: 0.54rem; }.label-main { font-size: 12px; }
+    .tree-row { grid-template-columns: 32px minmax(0, 1fr) 14px minmax(52px, 0.42fr); gap: 0.35rem; padding: 0.8rem 0.65rem; }.tree-row code { font-size: 0.58rem; }.tree-card-head, .tree-caption { padding-left: 0.7rem; padding-right: 0.7rem; }
+    .modes-heading { display: block; }.mode-grid { grid-template-columns: 1fr; }.mode-card { min-height: 320px; }
+    .start-inner { align-items: start; flex-direction: column; }.docs-heading { align-items: start; flex-direction: column; }.doc-card-grid { grid-template-columns: 1fr; }.doc-card { min-height: 190px; }
+  }
+</style>

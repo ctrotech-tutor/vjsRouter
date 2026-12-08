@@ -38,8 +38,9 @@ For the current v0.1 scaffold, use these deliberately small rules:
 - One optional project-wide `src/pages/_layout.html` applies to every page. If it is absent, pages are emitted without composition.
 - No per-page layout selection, nested layouts, or inheritance in the first release.
 - Page and layout inputs are complete HTML documents, not fragments.
-- The layout has one `<!-- vjs:head -->` insertion point in `<head>` and one `<!-- vjs:content -->` insertion point inside `<body>`.
+- The layout has one `<!-- vjs:head -->` insertion point in `<head>` and one `<!-- vjs:content -->` insertion point inside `<body>`. Markers are recognized throughout template content too: hidden, duplicate, misplaced, or unknown layout markers are rejected rather than silently ignored in inert `<template>` trees. Marker-like comments authored by the page itself are page content and are preserved.
 - The page title and `lang` take precedence when supplied. Charset and viewport metadata must agree if present in both inputs; matching duplicates collapse to one.
+- HTML5 parser repair is part of the composition boundary: omitted optional list-item end tags and block-triggered paragraph closure are normalized according to parse5, and repeated composition is byte-deterministic. Duplicate HTML attributes are rejected with a source line/column diagnostic rather than silently dropping a value. This does not promise to repair or validate every malformed document.
 
 These rules describe the current scaffold, not a stable published API. The implementation is in `src/html/compose.ts`; integration tests verify representative markup, metadata handling, useful source-path errors, and the no-layout byte-preservation path. The isolated experiment remains a comparison reference rather than product code.
 
@@ -56,4 +57,4 @@ node compose.mjs examples/_layout.html examples/about.html
 
 ## Verification boundary
 
-The product suite currently runs 22 tests on Node.js 22.18 and 24 across Linux, macOS, and Windows in CI. The HTML fixtures are representative regression coverage, not a claim of exhaustive standards conformance or browser validation. The tool does not run a browser for composition tests because layout composition is a build-time transformation and there is no client-side navigation runtime.
+The product suite has 70 tests in the latest local verification; the configured CI matrix runs Node.js 22.18 and 24 across Linux, macOS, and Windows. The HTML fixtures are representative regression coverage, not a claim of exhaustive standards conformance or browser validation. The tool does not run a browser for composition tests because layout composition is a build-time transformation and there is no client-side navigation runtime.

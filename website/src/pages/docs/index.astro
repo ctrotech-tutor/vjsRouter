@@ -1,0 +1,33 @@
+---
+import SiteLayout from '../../layouts/SiteLayout.astro';
+import { documentation, documentHref } from '../../data/docs';
+---
+<SiteLayout title="Documentation" description="Practical guides and explicit contracts for vjsRouter." active="/docs/">
+  <section class="docs-head grid-paper">
+    <div class="shell"><p class="eyebrow">FIELD GUIDE / 00</p><h1>Docs, without<br /><em>the maze.</em></h1><p>Start with a working site, then look up the exact route, config, and deployment rules. Every guide describes behavior that the tool is designed to make visible.</p></div>
+  </section>
+  <section class="catalog shell">
+    <div class="catalog-label"><span class="eyebrow">INDEX</span><span class="eyebrow">04 NOTES</span></div>
+    {documentation.map((doc, index) => (
+      <a class="catalog-row" href={documentHref(doc.id)}>
+        <span class="catalog-number">0{index + 1}</span>
+        <span class="catalog-main"><span class="eyebrow">{doc.eyebrow}</span><strong>{doc.title}</strong><small>{doc.summary}</small></span>
+        <span class="catalog-arrow" aria-hidden="true">↗</span>
+      </a>
+    ))}
+  </section>
+</SiteLayout>
+<style>
+  .shell { width: min(calc(100% - 3rem), 920px); margin: 0 auto; }
+  .docs-head { background-color: #18211e; background-image: linear-gradient(rgb(242 241 232 / 3%) 1px, transparent 1px), linear-gradient(90deg, rgb(242 241 232 / 3%) 1px, transparent 1px); background-size: 32px 32px; color: #f2f1e8; padding: clamp(4rem, 8vw, 7rem) 0; }
+  .docs-head .eyebrow { color: #d7f36a; }.docs-head h1 { margin: 1.5rem 0; font: 650 clamp(3.5rem, 8vw, 6.4rem)/0.91 "Space Grotesk Variable", sans-serif; letter-spacing: -0.08em; }.docs-head h1 em { color: #d7f36a; font-style: normal; }
+  .docs-head p:last-child { max-width: 52ch; color: #bec7bb; font-size: 1.05rem; line-height: 1.7; }
+  .catalog { padding-top: 4rem; padding-bottom: 7rem; }
+  .catalog-label { display: flex; justify-content: space-between; border-bottom: 1px solid #c9cbbf; padding: 0 0 0.9rem; color: #727d74; }
+  .catalog-row { display: grid; grid-template-columns: 70px 1fr 35px; gap: 1rem; align-items: center; border-bottom: 1px solid #d2d3c8; padding: 1.6rem 0; color: inherit; text-decoration: none; transition: padding 150ms ease, color 150ms ease; }
+  .catalog-row:hover { padding-right: 0.7rem; padding-left: 0.7rem; color: #294bb8; }
+  .catalog-number { color: #e76f51; font: 0.85rem "IBM Plex Mono", monospace; }
+  .catalog-main { display: grid; gap: 0.35rem; }.catalog-main .eyebrow { color: #788179; }.catalog-main strong { font: 650 clamp(1.4rem, 3vw, 2rem) "Space Grotesk Variable", sans-serif; letter-spacing: -0.05em; }.catalog-main small { max-width: 60ch; color: #69736c; font-size: 0.85rem; line-height: 1.5; }
+  .catalog-arrow { justify-self: end; color: #e76f51; font-size: 1.25rem; }
+  @media (max-width: 600px) { .shell { width: min(calc(100% - 1.5rem), 920px); }.catalog-row { grid-template-columns: 32px 1fr 24px; gap: 0.55rem; }.catalog { padding-top: 2.5rem; } }
+</style>

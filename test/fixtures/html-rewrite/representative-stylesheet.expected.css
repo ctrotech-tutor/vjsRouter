@@ -1,0 +1,22 @@
+@import "/manual/css/reset.css";
+@import url("/manual/css/theme.css") screen and (min-width: 48rem);
+
+@font-face {
+  font-family: "Site Sans";
+  src: url('/manual/fonts/site-sans.woff2?v=3#regular') format("woff2");
+}
+
+:root {
+  --surface: #f8fbff;
+  --texture: url(/manual/images/paper.svg);
+}
+
+.hero {
+  background-image: image-set(url("/manual/images/hero-small.webp") 1x, url('/manual/images/hero-large.webp') 2x);
+}
+
+/* This is documentation, not a URL token: url(/leave-this-alone.svg) */
+.note { content: "url(/also-leave-this-alone.svg)"; }
+.external { background-image: url(//cdn.example.test/pattern.svg); }
+.relative { background-image: url(../images/local.svg); }
+.escaped { background-image: u\72l(/manual/images/escaped.svg); }

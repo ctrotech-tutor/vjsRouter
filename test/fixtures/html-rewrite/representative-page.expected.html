@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Example storefront</title>
+  <link rel="stylesheet" href="/manual/assets/site.css?theme=night&amp;v=2">
+  <link rel="preload" as="image" imagesrcset="/manual/images/hero-small.webp 1x, /manual/images/hero-large.webp 2x">
+  <style>
+    .hero { background-image: image-set(url('/manual/images/hero-small.webp') 1x, url("/manual/images/hero-large.webp") 2x); }
+    .logo { mask-image: url(/manual/icons/symbol.svg#mark); }
+  </style>
+</head>
+<body>
+  <header><a href="/manual/catalog/?sort=recent#top">Catalog</a></header>
+  <main>
+    <picture>
+      <source srcset="/manual/images/hero.avif 1x, /manual/images/hero@2x.avif 2x">
+      <img src="/manual/images/hero.jpg" alt="A pale blue sky">
+    </picture>
+    <form action="/manual/search"><button formaction="/manual/search/saved">Save search</button></form>
+    <div style="background: url(/manual/images/card-background.svg)"></div>
+    <svg aria-hidden="true"><use xlink:href="/manual/icons/sprite.svg#search"></use></svg>
+    <template><img src="/manual/images/deferred.jpg" alt="Deferred"></template>
+    <div data-source="/do-not-rewrite.json">Keep source text unchanged.</div>
+  </main>
+  <script>const clientPath = "/client-only/route.js";</script>
+</body>
+</html>

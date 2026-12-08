@@ -1,8 +1,9 @@
 {
   "name": "vjsrouter",
   "version": "0.1.0",
-  "private": true,
+  "private": false,
   "license": "MIT",
+  "homepage": "https://vjsrouter.vercel.app/",
   "description": "Static-first file-based routing, local development, and builds for vanilla HTML sites.",
   "author": "Odejobi Abiola Samuel",
   "repository": {

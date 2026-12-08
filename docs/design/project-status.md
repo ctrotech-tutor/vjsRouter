@@ -45,11 +45,11 @@ The docs site is live at `https://vjsrouter.vercel.app/`. The dedicated Vercel p
 
 ### 1. Public documentation site — expanded guide live
 
-The dedicated Vercel project `vjsrouter` serves `https://vjsrouter.vercel.app/`. Production deployment `dpl_EvELrMBegs3GTKfZKH7atF6VJ27F`, built from merged `main` commit `725946d877f9b53f1e226366105162e241516eaa`, reached `READY`, was promoted, and received the production alias. Its build generated all 13 pages, including the new CLI, development, deployment, layout, project-model, and troubleshooting guides. The separate `vjsrouter-preview` project was not repurposed. The deployment is verified ready by Vercel; an independent external HTTP smoke check was not available from this environment.
+The dedicated Vercel project `vjsrouter` serves `https://vjsrouter.vercel.app/`. Latest production deployment `dpl_3C49aVTrGkYo21awoa1vdLQkaTqr`, built from merged `main` commit `7df376555c0831298aee814ca79f0e766335ec02`, reached `READY`, was promoted, and received the production alias. Its build generated all 13 pages, including the updated release-status copy. The separate `vjsrouter-preview` project was not repurposed. Vercel confirms the deployment is ready; an independent external HTTP smoke check was not available from this environment.
 
 Vercel's automatic Git deployment creation is disabled. Future documentation changes need a manual production deploy from the dedicated `website` project, followed by HTTP checks for `/`, `/docs/`, a guide, the sitemap, robots, and a missing URL.
 
-The merged docs update expands the docs index and site-wide search; adds canonical metadata, a 404 page, `robots.txt`, and a sitemap; and verifies routes, same-site links, metadata, fonts, and root plus `/vjsRouter` base paths. Local gates and hosted CI passed. This branch also updates the npm release status across the README, guides, and homepage; those wording changes are not live until PR #34 is merged and the dedicated Vercel project is manually redeployed.
+The merged docs update expands the docs index and site-wide search; adds canonical metadata, a 404 page, `robots.txt`, and a sitemap; and verifies routes, same-site links, metadata, fonts, and root plus `/vjsRouter` base paths. Local gates and hosted CI passed. PR #34 updated npm release messaging and was merged; its homepage and guide copy are now part of the latest production deployment.
 
 ### 2. Initial npm release — published; follow-up package contents needed
 

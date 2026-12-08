@@ -69,7 +69,7 @@ test('init scaffolds a branded generic starter, installs no files outside the ta
   const readme = await readFile(path.join(target, 'README.md'), 'utf8');
   assert.match(readme, /Studio & Sketchbook/);
   const logo = await readFile(path.join(target, 'public/assets/logo.svg'), 'utf8');
-  assert.match(logo, /Studio &amp; Sketchbook mark/);
+  assert.match(logo, /Studio &amp; Sketchbook route mark/);
 
   const checked = runCli(target, ['check']);
   assert.ifError(checked.error);
@@ -84,7 +84,7 @@ test('init scaffolds a branded generic starter, installs no files outside the ta
   assert.match(await readFile(path.join(target, 'dist/about/index.html'), 'utf8'), /A second route/);
   assert.match(await readFile(path.join(target, 'dist/404.html'), 'utf8'), /This route hasn’t been made yet/);
   assert.match(await readFile(path.join(target, 'dist/assets/site.css'), 'utf8'), /--ink:/);
-  assert.match(await readFile(path.join(target, 'dist/assets/logo.svg'), 'utf8'), /Studio &amp; Sketchbook mark/);
+  assert.match(await readFile(path.join(target, 'dist/assets/logo.svg'), 'utf8'), /Studio &amp; Sketchbook route mark/);
 });
 
 test('init accepts an empty current directory that already has Git metadata', async (t) => {

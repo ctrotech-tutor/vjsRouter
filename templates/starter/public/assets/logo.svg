@@ -1,5 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-labelledby="title">
-  <title id="title">{{PROJECT_NAME_HTML}} mark</title>
-  <rect width="48" height="48" rx="14" fill="#174f45"/>
-  <path d="M10 13h8l6 17 6-17h8L28 36h-8L10 13Z" fill="#f4f0e6"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" role="img" aria-labelledby="title">
+  <title id="title">{{PROJECT_NAME_HTML}} route mark</title>
+  <rect width="40" height="40" rx="9" fill="#18211e"/>
+  <path d="M9 10.5h10.5v9H30v10m-10.5-10V30H9" stroke="#f2f1e8" stroke-width="2"/>
+  <circle cx="9" cy="10.5" r="3.25" fill="#d7f36a" stroke="#18211e" stroke-width="1.5"/>
+  <circle cx="19.5" cy="20" r="3.25" fill="#e76f51" stroke="#18211e" stroke-width="1.5"/>
+  <circle cx="30" cy="30" r="3.25" fill="#4668e8" stroke="#18211e" stroke-width="1.5"/>
+  <circle cx="9" cy="30" r="3.25" fill="#f2f1e8" stroke="#18211e" stroke-width="1.5"/>
 </svg>

@@ -35,7 +35,7 @@ const routeFiles = [
 for (const relative of routeFiles) {
   if (!fs.existsSync(path.join(dist, relative))) throw new Error(`Missing built route: ${relative}`);
 }
-for (const endpoint of ['sitemap.xml', 'robots.txt']) {
+for (const endpoint of ['sitemap.xml', 'robots.txt', 'search-index.json']) {
   if (!fs.existsSync(path.join(dist, endpoint))) throw new Error(`Missing generated endpoint: ${endpoint}`);
 }
 const sitemap = fs.readFileSync(path.join(dist, 'sitemap.xml'), 'utf8');
@@ -48,6 +48,10 @@ const robots = fs.readFileSync(path.join(dist, 'robots.txt'), 'utf8');
 const sitemapOrigin = new URL([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)][0]?.[1] ?? 'https://invalid.example').origin;
 if (!robots.includes(`Sitemap: ${sitemapOrigin}${base}sitemap.xml`)) {
   throw new Error(`robots.txt does not point to the canonical sitemap for base ${base}.`);
+}
+const searchIndex = JSON.parse(fs.readFileSync(path.join(dist, 'search-index.json'), 'utf8'));
+if (!Array.isArray(searchIndex) || searchIndex.length !== expectedSitemapPaths.length - 2 || searchIndex.some((item) => !item.href.startsWith(base))) {
+  throw new Error(`Search index entries or links are incomplete for base ${base}.`);
 }
 const htmlFiles = [];
 function walk(directory) {
@@ -111,8 +115,8 @@ const cssContent = cssFiles.map((file) => fs.readFileSync(path.join(dist, file),
 if (!cssContent.includes('.grid-paper') || !cssContent.includes('.prose')) {
   throw new Error(`Authored styles missing from generated CSS under ${base}`);
 }
-if (!cssContent.includes('.bg-moss') || !cssContent.includes('focus\\:not-sr-only')) {
-  throw new Error(`Tailwind utility output missing from generated CSS under ${base}`);
+if (!cssContent.includes('.button-primary') || !cssContent.includes('.skip-link')) {
+  throw new Error(`Primary interaction and accessibility styles are missing from generated CSS under ${base}.`);
 }
 const fontUrls = [...cssContent.matchAll(/url\(["']?([^"')]+\.woff2(?:\?[^"')]+)?)["']?\)/g)].map((match) => match[1]);
 if (fontUrls.length === 0) throw new Error(`Expected bundled WOFF2 font assets in generated CSS under ${base}`);

@@ -31,7 +31,8 @@
 
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; scrollbar-color: #778477 #e8e7dc; scrollbar-width: thin; }
-body { margin: 0; min-width: 320px; overflow-x: clip; }
+body { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; margin: 0; min-width: 320px; overflow-x: clip; }
+main { flex: 1 0 auto; }
 img, svg { max-width: 100%; }
 a { color: inherit; }
 

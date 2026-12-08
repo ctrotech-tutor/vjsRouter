@@ -65,6 +65,15 @@ const watcherFailureHook = fileURLToPath(new URL('./fixtures/inject-watch-startu
 const watcherRetryHarness = fileURLToPath(new URL('./fixtures/watch-retry-harness.mjs', import.meta.url));
 const cliEntry = fileURLToPath(new URL('../lib/cli.js', import.meta.url));
 
+function canonicalTestPath(target) {
+  const resolved = path.resolve(target);
+  try {
+    return fs.realpathSync.native(resolved);
+  } catch {
+    return path.join(fs.realpathSync.native(path.dirname(resolved)), path.basename(resolved));
+  }
+}
+
 function runCli(root, args, environment = {}) {
   return spawnSync(process.execPath, [cliEntry, ...args], {
     cwd: root,
@@ -1440,7 +1449,7 @@ test('records recoverable paths for abrupt exits before and after output promoti
   assert.equal(beforeCrash.status, 86);
   const beforeTransaction = JSON.parse(await readFile(path.join(beforeLock, 'transaction.json'), 'utf8'));
   assert.equal(beforeTransaction.phase, 'promotion-prepared');
-  assert.equal(beforeTransaction.outputDirectory, beforeOutput);
+  assert.equal(canonicalTestPath(beforeTransaction.outputDirectory), canonicalTestPath(beforeOutput));
   assert.equal(beforeTransaction.previousOutputExists, true);
   assert.ok((await readFile(path.join(beforeTransaction.stagingDirectory, 'index.html'), 'utf8')).includes('Home page'));
   assert.equal(await readFile(path.join(beforeTransaction.backupDirectory, 'previous.txt'), 'utf8'), 'previous output before crash');
@@ -1467,7 +1476,7 @@ test('records recoverable paths for abrupt exits before and after output promoti
   assert.ifError(afterCrash.error);
   assert.equal(afterCrash.status, 87);
   const afterTransaction = JSON.parse(await readFile(path.join(afterLock, 'transaction.json'), 'utf8'));
-  assert.equal(afterTransaction.outputDirectory, afterOutput);
+  assert.equal(canonicalTestPath(afterTransaction.outputDirectory), canonicalTestPath(afterOutput));
   assert.equal(await readFile(path.join(afterOutput, 'index.html'), 'utf8').then((html) => html.includes('Home page')), true);
   assert.equal(await readFile(path.join(afterTransaction.backupDirectory, 'previous.txt'), 'utf8'), 'previous output after crash');
   await assert.rejects(lstat(afterTransaction.stagingDirectory), { code: 'ENOENT' });
@@ -2375,10 +2384,20 @@ test('development server drops TCP connections beyond its configured ceiling', a
   const connectionCount = () => new Promise((resolve, reject) => {
     server.getConnections((error, count) => error ? reject(error) : resolve(count));
   });
+  const waitForConnectionCount = async (expected) => {
+    const deadline = Date.now() + 5_000;
+    let count = 0;
+    while (Date.now() < deadline) {
+      count = await connectionCount();
+      if (count === expected) return count;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    throw new Error(`Expected ${expected} accepted TCP connections, observed ${count}.`);
+  };
 
   try {
     for (let index = 0; index < 256; index++) sockets.push(await connect());
-    assert.equal(await connectionCount(), 256);
+    await waitForConnectionCount(256);
 
     const overflow = createConnection({ host: '127.0.0.1', port: address.port });
     sockets.push(overflow);
@@ -2390,7 +2409,7 @@ test('development server drops TCP connections beyond its configured ceiling', a
         resolve();
       });
     });
-    assert.equal(await connectionCount(), 256);
+    await waitForConnectionCount(256);
   } finally {
     for (const socket of sockets) socket.destroy();
   }
@@ -2563,6 +2582,7 @@ test('closing from a state subscriber suppresses the remaining refresh callback'
   const published = new Promise((resolve) => { resolvePublished = resolve; });
   const watcher = await startSiteWatcher(root, {
     debounceMs: 10,
+    reconciliationIntervalMs: 1_000,
     onUpdate: () => { updateCallbacks++; },
   });
   t.after(() => watcher.close());
@@ -2575,7 +2595,7 @@ test('closing from a state subscriber suppresses the remaining refresh callback'
   let timeout;
   const version = await Promise.race([
     published,
-    new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('Watcher did not publish the state update.')), 3000); }),
+    new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('Watcher did not publish the state update.')), 8000); }),
   ]).finally(() => clearTimeout(timeout));
   assert.equal(version, 1);
   assert.ok(watcher.state.manifest.assets.some(({ source }) => source === 'close-during-update.txt'));

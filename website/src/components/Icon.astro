@@ -1,0 +1,20 @@
+---
+interface Props {
+  name: 'arrow-up-right' | 'arrow-right' | 'search' | 'menu' | 'close' | 'github' | 'book' | 'terminal' | 'route';
+  size?: number;
+  class?: string;
+}
+
+const { name, size = 20, class: className } = Astro.props;
+---
+<svg class={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+  {name === 'arrow-up-right' && <><path d="M7 17 17 7" /><path d="M8 7h9v9" /></>}
+  {name === 'arrow-right' && <><path d="M4 12h15" /><path d="m13 6 6 6-6 6" /></>}
+  {name === 'search' && <><circle cx="10.8" cy="10.8" r="6.6" /><path d="m16 16 4.2 4.2" /></>}
+  {name === 'menu' && <><path d="M4 7h16" /><path d="M4 12h16" /><path d="M4 17h16" /></>}
+  {name === 'close' && <><path d="m6 6 12 12" /><path d="M18 6 6 18" /></>}
+  {name === 'github' && <><path d="M9 19c-4.2 1.3-4.2-2.1-5.9-2.5M15 21v-3.3a2.9 2.9 0 0 0-.8-2.2c2.7-.3 5.6-1.3 5.6-6A4.7 4.7 0 0 0 18.5 6a4.3 4.3 0 0 0-.1-3.1S17.4 2.6 15 4.2a12 12 0 0 0-6 0C6.6 2.6 5.6 2.9 5.6 2.9A4.3 4.3 0 0 0 5.5 6a4.7 4.7 0 0 0-1.3 3.5c0 4.7 2.9 5.7 5.6 6A2.9 2.9 0 0 0 9 17.7V21" /></>}
+  {name === 'book' && <><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z" /><path d="M4 5.5v16M8 7h8M8 11h7" /></>}
+  {name === 'terminal' && <><path d="m5 7 5 5-5 5" /><path d="M12 17h7" /></>}
+  {name === 'route' && <><circle cx="6" cy="5" r="2" /><circle cx="18" cy="19" r="2" /><path d="M6 7v4a4 4 0 0 0 4 4h4a4 4 0 0 1 4 4" /></>}
+</svg>

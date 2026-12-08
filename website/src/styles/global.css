@@ -30,9 +30,17 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body { margin: 0; min-width: 320px; }
+html { scroll-behavior: smooth; scrollbar-color: #778477 #e8e7dc; scrollbar-width: thin; }
+body { margin: 0; min-width: 320px; overflow-x: clip; }
+img, svg { max-width: 100%; }
 a { color: inherit; }
+
+/* A quiet, high-contrast thumb that suits the paper-and-ink palette. */
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: #e8e7dc; }
+::-webkit-scrollbar-thumb { border: 3px solid #e8e7dc; border-radius: 99px; background: #778477; }
+::-webkit-scrollbar-thumb:hover { background: #536254; }
+::-webkit-scrollbar-corner { background: #e8e7dc; }
 button, input { font: inherit; }
 ::selection { color: var(--color-ink); background: var(--color-moss); }
 :focus-visible { outline: 3px solid var(--color-blue); outline-offset: 4px; }

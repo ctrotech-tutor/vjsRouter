@@ -32,6 +32,20 @@ function runNpm(args, { cwd, timeout = 180_000 }) {
   return result.stdout;
 }
 
+function runInstalledCli(consumerDirectory, args, cwd = consumerDirectory) {
+  const cliPath = path.join(consumerDirectory, 'node_modules', 'vjsrouter', 'lib', 'cli.js');
+  const result = spawnSync(process.execPath, [cliPath, ...args], {
+    cwd,
+    encoding: 'utf8',
+    timeout: 30_000,
+    maxBuffer: 4 * 1024 * 1024,
+    windowsHide: true,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, [`Command failed: vjsrouter ${args.join(' ')}`, result.stdout, result.stderr].filter(Boolean).join('\n'));
+  return result.stdout;
+}
+
 test('packed package installs in an isolated consumer and its CLI checks and builds a site', { timeout: 240_000 }, async (t) => {
   const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), 'vjsrouter-pack-install-'));
   t.after(() => rm(temporaryRoot, { recursive: true, force: true }));
@@ -43,7 +57,7 @@ test('packed package installs in an isolated consumer and its CLI checks and bui
   await mkdir(packageSourceDirectory);
   await mkdir(consumerDirectory);
 
-  for (const entry of ['LICENSE', 'README.md', 'docs', 'node_modules', 'package-lock.json', 'package.json', 'scripts', 'src', 'tsconfig.json']) {
+  for (const entry of ['LICENSE', 'README.md', 'docs', 'node_modules', 'package-lock.json', 'package.json', 'scripts', 'src', 'templates', 'tsconfig.json']) {
     await cp(path.join(repositoryRoot, entry), path.join(packageSourceDirectory, entry), { recursive: true });
   }
   await assert.rejects(access(path.join(packageSourceDirectory, 'lib')), { code: 'ENOENT' });
@@ -55,8 +69,21 @@ test('packed package installs in an isolated consumer and its CLI checks and bui
   assert.ok(packed?.filename, 'npm pack should report the generated tarball filename.');
   assert.ok(packed.files.some(({ path: file }) => file === 'lib/cli.js'), 'the tarball must contain the CLI entry point.');
   assert.ok(packed.files.some(({ path: file }) => file === 'lib/build/build.js'), 'the tarball must contain build implementation code.');
+  assert.ok(packed.files.some(({ path: file }) => file === 'templates/starter/src/pages/index.html'), 'the tarball must include the starter template.');
   const packedPaths = new Set(packed.files.map(({ path: file }) => file));
   assert.ok(packedPaths.has('LICENSE'), 'the tarball must include the selected license text.');
+  for (const starterFile of [
+    'templates/starter/gitignore',
+    'templates/starter/README.md',
+    'templates/starter/public/assets/logo.svg',
+    'templates/starter/public/assets/site.css',
+    'templates/starter/src/pages/_layout.html',
+    'templates/starter/src/pages/404.html',
+    'templates/starter/src/pages/about/index.html',
+    'templates/starter/src/pages/index.html',
+  ]) {
+    assert.ok(packedPaths.has(starterFile), `the tarball must include ${starterFile}.`);
+  }
   for (const requiredFile of [
     'docs/getting-started.md',
     'docs/project-model.md',
@@ -140,6 +167,15 @@ test('packed package installs in an isolated consumer and its CLI checks and bui
     ], { cwd: consumerDirectory });
     assert.equal(versionOutput.trim(), `vjsrouter ${installedManifest.version}`);
   }
+
+  const starterDirectory = path.join(consumerDirectory, 'generated-starter');
+  const initOutput = runInstalledCli(consumerDirectory, ['init', 'generated-starter', '--no-install']);
+  assert.match(initOutput, /Skipped dependency installation/);
+  const starterPackage = JSON.parse(await readFile(path.join(starterDirectory, 'package.json'), 'utf8'));
+  assert.equal(starterPackage.devDependencies.vjsrouter, `^${installedManifest.version}`);
+  assert.match(runInstalledCli(consumerDirectory, ['check'], starterDirectory), /Checked 2 routes and 2 public files\./);
+  assert.match(runInstalledCli(consumerDirectory, ['build'], starterDirectory), /Built 2 routes and 2 public files/);
+  assert.match(await readFile(path.join(starterDirectory, 'dist', 'index.html'), 'utf8'), /A little space to make your own/);
 
   const pagesDirectory = path.join(consumerDirectory, 'src', 'pages');
   await mkdir(pagesDirectory, { recursive: true });

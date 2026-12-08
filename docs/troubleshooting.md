@@ -8,6 +8,18 @@ Start with the command's terminal output. `check` and `build` stop at invalid pr
 
 `vjsrouter@0.1.0` is published on npm. If installation returns a registry 404, check that npm is using the public registry (`npm config get registry`) and retry against `https://registry.npmjs.org/`. For source changes newer than the published version, use the local-tarball workflow in [Getting started](getting-started.md#test-unreleased-source-changes-from-a-local-tarball).
 
+### `vjsrouter init` is not recognized
+
+The `init` scaffolder is in the `0.2.0` release candidate and is not present in the currently published `vjsrouter@0.1.0`. Once `0.2.0` is published, install that version; until then, test the local release-candidate tarball or follow the manual setup steps in [Getting started](getting-started.md#install-into-an-existing-site-manually).
+
+### The initializer says the target directory is not empty
+
+`init` refuses to replace existing files. Use a new directory, or move existing files somewhere safe before retrying. An existing `.git` directory is preserved and is the only pre-existing entry the initializer accepts.
+
+### `npm install` fails after scaffolding
+
+The generated files are left in place. Check the install error and registry/network settings, then run `npm install` from the generated project directory; no need to scaffold again.
+
 ### `vjsrouter` is not recognized
 
 Install the package in the site project and run it through an npm script or `npm exec`:

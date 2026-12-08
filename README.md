@@ -2,17 +2,19 @@
 
 A static-first tool for organizing ordinary HTML sites: file-based page routes, a local development server, and static builds, with no required browser-side router.
 
-> **Release:** `vjsrouter@0.1.0` is published on npm. This is the initial pre-1.0 release; consult the contracts below for current routing and configuration behavior. The complete, current guide set is on the [documentation site](https://vjsrouter.vercel.app/); the original npm tarball does not yet bundle the six newer guides added there.
+> **Release:** `vjsrouter@0.1.0` is published on npm. The `0.2.0` release candidate adds the `init` scaffolder and the complete guide set, but has not been published yet. The original npm tarball does not include the initializer or six newer guides on the [documentation site](https://vjsrouter.vercel.app/).
 
 ## Use vjsRouter
 
-Requires Node.js 22.18 or newer and npm. Install it in your site and follow the [getting-started guide](docs/getting-started.md) for a runnable project, layout and route examples, development commands, and deployment notes:
+Requires Node.js 22.18 or newer and npm. Once `0.2.0` is published, create a ready-to-run generic HTML site with:
 
 ```sh
-npm install --save-dev vjsrouter
-npm pkg set "scripts.dev=vjsrouter dev" "scripts.check=vjsrouter check" "scripts.build=vjsrouter build"
+npx vjsrouter@0.2.0 init my-site
+cd my-site
 npm run dev
 ```
+
+The starter includes the local dependency, npm scripts, shared layout, logo, stylesheet, and example routes. It is intentionally framework-free and is not a portfolio template. Until `0.2.0` is published, the current `0.1.0` can be installed into an existing site with `npm install --save-dev vjsrouter`, then run with `npx vjsrouter dev`; npm scripts are optional. See the [getting-started guide](docs/getting-started.md) for the complete workflow.
 
 ## Develop this repository
 

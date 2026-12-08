@@ -1,11 +1,11 @@
 ---
 import { getCollection, render } from 'astro:content';
 import SiteLayout from '../../layouts/SiteLayout.astro';
-import { documentation, documentHref } from '../../data/docs';
+import { documentation, documentationSections, documentHref, docsHref } from '../../data/docs';
 
 export async function getStaticPaths() {
-  const docs = await getCollection('docs');
-  return docs.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
+  const entries = await getCollection('docs');
+  return entries.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
 }
 
 const { entry } = Astro.props;
@@ -15,47 +15,62 @@ const current = documentation[currentIndex];
 const previous = documentation[currentIndex - 1];
 const next = documentation[currentIndex + 1];
 const toc = headings.filter((heading) => heading.depth === 2 || heading.depth === 3);
-const headingTitle = entry.data.title ?? current?.title ?? 'Documentation';
+const headingTitle = current?.title ?? 'Documentation';
+const description = current?.summary ?? 'Practical guides for using vjsRouter.';
 ---
-<SiteLayout title={headingTitle} description={current?.summary ?? 'vjsRouter documentation.'} active="/docs/">
+<SiteLayout title={headingTitle} description={description} active="/docs/">
   <div class="doc-layout">
     <aside class="doc-rail" aria-label="Documentation navigation">
-      <a class="rail-home" href={import.meta.env.BASE_URL + 'docs/'}>← <span>Documentation</span></a>
-      <p class="eyebrow rail-label">FIELD GUIDE</p>
+      <a class="rail-home" href={docsHref}><span aria-hidden="true">←</span> All documentation</a>
       <nav class="rail-nav">
-        {documentation.map((doc, index) => (
-          <a class:list={['rail-item', { selected: doc.id === entry.id }]} href={documentHref(doc.id)}>
-            <span>{String(index + 1).padStart(2, '0')}</span>{doc.title}
-          </a>
+        {documentationSections.map((section) => (
+          <section class="rail-section" aria-label={section}>
+            <p class="eyebrow rail-label">{section}</p>
+            {documentation.filter((doc) => doc.section === section).map((doc) => (
+              <a
+                class:list={['rail-item', { selected: doc.id === entry.id }]}
+                href={documentHref(doc.id)}
+                aria-current={doc.id === entry.id ? 'page' : undefined}
+              >
+                {doc.title}
+              </a>
+            ))}
+          </section>
         ))}
       </nav>
-      <div class="rail-note"><span class="eyebrow">A NOTE ON STATUS</span><p>vjsRouter is private and unreleased. These guides describe the current project, not an npm release.</p></div>
+      <div class="rail-note"><span class="eyebrow">QUICK TIP</span><p>Use <kbd>Ctrl / ⌘ K</kbd> to search every guide, including code and examples.</p></div>
     </aside>
-    <main class="doc-main">
-      <div class="doc-breadcrumb"><a href={import.meta.env.BASE_URL + 'docs/'}>Docs</a><span>/</span><span>{current?.title ?? entry.id}</span></div>
-      <div class="doc-overline"><span class="eyebrow">{current?.eyebrow ?? 'FIELD GUIDE'}</span><span class="doc-status"><i></i> CURRENT CONTRACT</span></div>
-      <article class="prose"><Content /></article>
-      <nav class="doc-pagination" aria-label="Previous and next pages">
-        {previous ? <a class="pagination-card previous" href={documentHref(previous.id)}><span class="eyebrow">← PREVIOUS</span><strong>{previous.title}</strong></a> : <span></span>}
-        {next ? <a class="pagination-card next" href={documentHref(next.id)}><span class="eyebrow">NEXT →</span><strong>{next.title}</strong></a> : <span></span>}
+
+    <article class="doc-main">
+      <nav class="doc-breadcrumb" aria-label="Breadcrumb">
+        <a href={docsHref}>Documentation</a><span aria-hidden="true">/</span><span aria-current="page">{headingTitle}</span>
       </nav>
-    </main>
-    {toc.length > 0 && <aside class="toc-rail" aria-label="On this page"><p class="eyebrow">ON THIS PAGE</p><nav>{toc.map((heading) => <a class:list={[{ nested: heading.depth === 3 }]} href={`#${heading.slug}`}>{heading.text}</a>)}</nav></aside>}
+      <div class="doc-overline"><span class="eyebrow">{current?.section ?? 'FIELD GUIDE'}</span><span class="doc-status">v0.1 BEHAVIOR</span></div>
+      <div class="prose"><Content /></div>
+      <nav class="doc-pagination" aria-label="Previous and next guides">
+        {previous ? <a class="pagination-card previous" href={documentHref(previous.id)}><span class="eyebrow">← PREVIOUS</span><strong>{previous.title}</strong><small>{previous.summary}</small></a> : <span></span>}
+        {next ? <a class="pagination-card next" href={documentHref(next.id)}><span class="eyebrow">NEXT →</span><strong>{next.title}</strong><small>{next.summary}</small></a> : <span></span>}
+      </nav>
+    </article>
+
+    {toc.length > 0 && <aside class="toc-rail" aria-label="On this page">
+      <p class="eyebrow">ON THIS PAGE</p>
+      <nav><ol>{toc.map((heading) => <li class:list={[{ nested: heading.depth === 3 }]}><a href={`#${heading.slug}`}>{heading.text}</a></li>)}</ol></nav>
+    </aside>}
   </div>
 </SiteLayout>
 <style>
-  .doc-layout { width: min(calc(100% - 3rem), 1440px); margin: 0 auto; display: grid; grid-template-columns: 205px minmax(0, 760px) 185px; justify-content: space-between; gap: 2.5rem; padding: 2.5rem 0 7rem; }
-  .doc-rail { position: sticky; top: 104px; align-self: start; max-height: calc(100vh - 130px); overflow: auto; padding: 0.2rem 0.5rem 1rem 0; }
+  .doc-layout { width: min(calc(100% - 3rem), 1440px); margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 760px) 180px; justify-content: space-between; gap: 2.25rem; padding: 2.5rem 0 7rem; }
+  .doc-rail { position: sticky; top: 104px; align-self: start; max-height: calc(100vh - 130px); overflow: auto; padding: 0.2rem 0.5rem 1rem 0; scrollbar-color: #c8c9bd transparent; scrollbar-width: thin; }
   .rail-home { display: inline-flex; gap: 0.45rem; color: #506057; font-size: 0.78rem; text-decoration: none; }.rail-home:hover { color: #294bb8; }
-  .rail-label { margin: 2rem 0 0.6rem; color: #8a938a; }
-  .rail-nav { display: grid; gap: 0.15rem; }
-  .rail-item { display: flex; gap: 0.65rem; align-items: center; border-left: 2px solid transparent; padding: 0.56rem 0.5rem; color: #667169; font-size: 0.78rem; text-decoration: none; }.rail-item span { color: #9ca399; font: 0.61rem "IBM Plex Mono", monospace; }.rail-item:hover { color: #18211e; }.rail-item.selected { border-color: #e76f51; background: #e9e8dc; color: #18211e; font-weight: 600; }
-  .rail-note { margin-top: 3rem; border-top: 1px solid #d1d2c7; padding-top: 1rem; }.rail-note .eyebrow { color: #858e85; }.rail-note p { color: #747e75; font-size: 0.72rem; line-height: 1.55; }
+  .rail-nav { display: grid; gap: 1.25rem; margin-top: 1.6rem; }.rail-section { display: grid; gap: 0.15rem; }.rail-label { margin: 0 0 0.35rem; color: #8a938a; }
+  .rail-item { display: block; border-left: 2px solid transparent; padding: 0.5rem 0.55rem; color: #667169; font-size: 0.77rem; line-height: 1.35; text-decoration: none; }.rail-item:hover { color: #18211e; }.rail-item.selected { border-color: #e76f51; background: #e9e8dc; color: #18211e; font-weight: 600; }
+  .rail-note { margin-top: 2rem; border-top: 1px solid #d1d2c7; padding-top: 0.9rem; }.rail-note .eyebrow { color: #858e85; }.rail-note p { color: #747e75; font-size: 0.72rem; line-height: 1.55; }.rail-note kbd { border: 1px solid #d1d2c7; border-radius: 0.2rem; padding: 0.08rem 0.2rem; font: 0.66rem "IBM Plex Mono", monospace; }
   .doc-main { min-width: 0; }
-  .doc-breadcrumb { display: flex; gap: 0.6rem; align-items: center; margin-bottom: 2.6rem; color: #8a938a; font: 0.65rem "IBM Plex Mono", monospace; }.doc-breadcrumb a { color: #58645c; text-decoration: none; }.doc-breadcrumb a:hover { color: #294bb8; }
-  .doc-overline { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.2rem; color: #758077; }.doc-status { display: inline-flex; align-items: center; gap: 0.4rem; color: #72806e; font: 0.55rem "IBM Plex Mono", monospace; letter-spacing: 0.05em; }.doc-status i { width: 6px; height: 6px; border-radius: 50%; background: #8ba441; }
-  .doc-pagination { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 4rem; padding-top: 1rem; border-top: 1px solid #c8c9bd; }.pagination-card { display: grid; gap: 0.6rem; border: 1px solid #d2d3c8; border-radius: 0.5rem; padding: 1rem; color: inherit; text-decoration: none; }.pagination-card:hover { background: #e9e8dd; }.pagination-card .eyebrow { color: #879087; }.pagination-card strong { font: 600 0.95rem "Space Grotesk Variable", sans-serif; }.pagination-card.next { text-align: right; }
-  .toc-rail { position: sticky; top: 115px; align-self: start; max-height: calc(100vh - 140px); overflow: auto; padding-top: 0.1rem; }.toc-rail > p { margin: 0 0 0.9rem; color: #8a938a; }.toc-rail nav { display: grid; gap: 0.15rem; border-left: 1px solid #c9cbbf; }.toc-rail nav a { border-left: 1px solid transparent; margin-left: -1px; padding: 0.4rem 0.65rem; color: #788178; font-size: 0.71rem; line-height: 1.4; text-decoration: none; }.toc-rail nav a:hover { border-color: #e76f51; color: #18211e; }.toc-rail nav a.nested { padding-left: 1.25rem; font-size: 0.66rem; }
-  @media (max-width: 1120px) { .doc-layout { grid-template-columns: 175px minmax(0, 760px); justify-content: center; }.toc-rail { display: none; } }
-  @media (max-width: 760px) { .doc-layout { width: min(calc(100% - 1.5rem), 760px); display: block; padding-top: 1.5rem; }.doc-rail { position: static; display: block; max-height: none; overflow: visible; margin-bottom: 2rem; padding: 0 0 1rem; border-bottom: 1px solid #d1d2c7; }.rail-label, .rail-note { display: none; }.rail-nav { display: flex; overflow: auto; gap: 0.4rem; margin-top: 0.9rem; }.rail-item { flex: 0 0 auto; border: 1px solid #d1d2c7; border-radius: 99px; padding: 0.45rem 0.7rem; white-space: nowrap; }.rail-item.selected { border-color: #e76f51; }.rail-item span { display: none; }.doc-breadcrumb { margin-bottom: 1.8rem; }.doc-pagination { grid-template-columns: 1fr; }.pagination-card.next { text-align: left; } }
+  .doc-breadcrumb { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-bottom: 2.6rem; color: #8a938a; font: 0.65rem "IBM Plex Mono", monospace; }.doc-breadcrumb a { color: #58645c; text-decoration: none; }.doc-breadcrumb a:hover { color: #294bb8; }
+  .doc-overline { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 1.2rem; color: #758077; }.doc-status { color: #72806e; font: 0.56rem "IBM Plex Mono", monospace; letter-spacing: 0.06em; white-space: nowrap; }
+  .doc-pagination { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 4rem; padding-top: 1rem; border-top: 1px solid #c8c9bd; }.pagination-card { display: grid; align-content: start; gap: 0.55rem; min-height: 105px; border: 1px solid #d2d3c8; border-radius: 0.5rem; padding: 1rem; color: inherit; text-decoration: none; }.pagination-card:hover { background: #e9e8dd; }.pagination-card .eyebrow { color: #879087; }.pagination-card strong { font: 600 0.95rem "Space Grotesk Variable", sans-serif; }.pagination-card small { color: #69736c; font-size: 0.72rem; line-height: 1.45; }.pagination-card.next { text-align: right; }
+  .toc-rail { position: sticky; top: 115px; align-self: start; max-height: calc(100vh - 140px); overflow: auto; padding-top: 0.1rem; }.toc-rail > p { margin: 0 0 0.9rem; color: #8a938a; }.toc-rail ol { display: grid; gap: 0.12rem; margin: 0; padding: 0; list-style: none; border-left: 1px solid #c9cbbf; }.toc-rail li { margin: 0; }.toc-rail li a { display: block; border-left: 1px solid transparent; margin-left: -1px; padding: 0.4rem 0.65rem; color: #788178; font-size: 0.7rem; line-height: 1.4; text-decoration: none; }.toc-rail li a:hover { border-color: #e76f51; color: #18211e; }.toc-rail li.nested a { padding-left: 1.25rem; font-size: 0.66rem; }
+  @media (max-width: 1180px) { .doc-layout { grid-template-columns: 190px minmax(0, 760px); justify-content: center; }.toc-rail { display: none; } }
+  @media (max-width: 760px) { .doc-layout { width: min(calc(100% - 1.5rem), 760px); display: block; padding-top: 1.5rem; }.doc-rail { position: static; max-height: none; overflow: visible; margin-bottom: 1.5rem; padding: 0 0 0.8rem; border-bottom: 1px solid #d1d2c7; }.rail-nav { display: flex; overflow: auto; gap: 0.4rem; margin-top: 0.9rem; padding-bottom: 0.2rem; }.rail-section { display: contents; }.rail-label, .rail-note { display: none; }.rail-item { flex: 0 0 auto; border: 1px solid #d1d2c7; border-radius: 99px; padding: 0.45rem 0.7rem; white-space: nowrap; }.rail-item.selected { border-color: #e76f51; }.doc-breadcrumb { margin-bottom: 1.8rem; }.doc-pagination { grid-template-columns: 1fr; }.pagination-card.next { text-align: left; } }
 </style>

@@ -1,8 +1,7 @@
 ---
 import { getCollection, render } from 'astro:content';
-import SiteLayout from '../../layouts/SiteLayout.astro';
-import Icon from '../../components/Icon.astro';
-import { documentation, documentationSections, documentHref, docsHref } from '../../data/docs';
+import DocsLayout from '../../layouts/DocsLayout.astro';
+import { documentation } from '../../data/docs';
 
 export async function getStaticPaths() {
   const entries = await getCollection('docs');
@@ -11,100 +10,10 @@ export async function getStaticPaths() {
 
 const { entry } = Astro.props;
 const { Content, headings } = await render(entry);
-const currentIndex = documentation.findIndex((doc) => doc.id === entry.id);
-const current = documentation[currentIndex];
-const previous = documentation[currentIndex - 1];
-const next = documentation[currentIndex + 1];
-const toc = headings.filter((heading) => heading.depth === 2 || heading.depth === 3);
-const headingTitle = current?.title ?? 'Documentation';
+const current = documentation.find((doc) => doc.id === entry.id);
+const title = current?.title ?? 'Documentation';
 const description = current?.summary ?? 'Practical guides for using vjsRouter.';
 ---
-<SiteLayout title={headingTitle} description={description} active="/docs/" showSiteChrome={false}>
-  <div class="doc-layout">
-    <aside class="doc-rail" aria-label="Documentation navigation">
-      <a class="rail-home" href={docsHref}><Icon class="rail-back-icon" name="arrow-right" size={16} /> All guides</a>
-      <nav class="rail-nav" aria-label="Guides">
-        {documentationSections.map((section, sectionIndex) => (
-          <section class="rail-section" aria-labelledby={`rail-group-${sectionIndex}`}>
-            <h2 class="rail-label" id={`rail-group-${sectionIndex}`}>{section}</h2>
-            <div class="rail-links">
-              {documentation.filter((doc) => doc.section === section).map((doc) => (
-                <a
-                  class:list={['rail-item', { selected: doc.id === entry.id }]}
-                  href={documentHref(doc.id)}
-                  aria-current={doc.id === entry.id ? 'page' : undefined}
-                >
-                  {doc.title}
-                </a>
-              ))}
-            </div>
-          </section>
-        ))}
-      </nav>
-    </aside>
-
-    <article class="doc-main" id="article">
-      <nav class="doc-breadcrumb" aria-label="Breadcrumb">
-        <a href={docsHref}>Documentation</a><span aria-hidden="true">/</span><span aria-current="page">{headingTitle}</span>
-      </nav>
-
-      {toc.length > 0 && <details class="mobile-toc">
-        <summary>On this page</summary>
-        <nav aria-label="On this page">
-          <ol>{toc.map((heading) => <li class:list={[{ nested: heading.depth === 3 }]}><a href={`#${heading.slug}`}>{heading.text}</a></li>)}</ol>
-        </nav>
-      </details>}
-
-      <div class="prose"><Content /></div>
-
-      <nav class="doc-pagination" aria-label="Previous and next guides">
-        {previous ? (
-          <a class="pagination-card previous" href={documentHref(previous.id)}>
-            <span class="pagination-direction"><Icon class="previous-icon" name="arrow-right" size={16} /> Previous guide</span>
-            <strong>{previous.title}</strong>
-            <small>{previous.summary}</small>
-          </a>
-        ) : <span aria-hidden="true"></span>}
-        {next ? (
-          <a class="pagination-card next" href={documentHref(next.id)}>
-            <span class="pagination-direction">Next guide <Icon name="arrow-right" size={16} /></span>
-            <strong>{next.title}</strong>
-            <small>{next.summary}</small>
-          </a>
-        ) : <span aria-hidden="true"></span>}
-      </nav>
-    </article>
-
-    {toc.length > 0 && <aside class="toc-rail" aria-label="On this page">
-      <h2>On this page</h2>
-      <nav><ol>{toc.map((heading) => <li class:list={[{ nested: heading.depth === 3 }]}><a href={`#${heading.slug}`}>{heading.text}</a></li>)}</ol></nav>
-    </aside>}
-  </div>
-</SiteLayout>
-
-<style>
-  .doc-layout { width: min(calc(100% - 3rem), 1440px); margin: 0 auto; display: grid; grid-template-columns: 220px minmax(0, 760px) 180px; justify-content: space-between; gap: 2.25rem; padding: 2.75rem 0 7rem; }
-  .doc-rail { position: sticky; top: 104px; align-self: start; max-height: calc(100vh - 130px); overflow: auto; padding: 0.2rem 0.5rem 1rem 0; scrollbar-color: #c8c9bd transparent; scrollbar-width: thin; }
-  .rail-home { display: inline-flex; align-items: center; gap: 0.45rem; color: #506057; font-size: 0.78rem; text-decoration: none; }.rail-home:hover { color: #294bb8; }.rail-back-icon { transform: rotate(180deg); }
-  .rail-nav { display: grid; gap: 1.5rem; margin-top: 1.65rem; }.rail-section { min-width: 0; }.rail-label { margin: 0 0 0.4rem; color: #68746b; font: 600 0.78rem "Space Grotesk Variable", sans-serif; }.rail-links { display: grid; gap: 0.12rem; }
-  .rail-item { display: block; border-left: 2px solid transparent; padding: 0.48rem 0.55rem; color: #667169; font-size: 0.77rem; line-height: 1.4; text-decoration: none; transition: color 150ms ease, background 150ms ease; }.rail-item:hover { color: #18211e; }.rail-item.selected { border-color: #e76f51; background: #e9e8dc; color: #18211e; font-weight: 600; }
-  .doc-main { min-width: 0; }
-  .doc-breadcrumb { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; margin-bottom: 2.2rem; color: #8a938a; font: 0.68rem "IBM Plex Mono", monospace; }.doc-breadcrumb a { color: #58645c; text-decoration: none; }.doc-breadcrumb a:hover { color: #294bb8; }
-  .toc-rail { position: sticky; top: 115px; align-self: start; max-height: calc(100vh - 140px); overflow: auto; padding-top: 0.1rem; }.toc-rail h2 { margin: 0 0 0.85rem; color: #58645c; font: 600 0.8rem "Space Grotesk Variable", sans-serif; }.toc-rail ol, .mobile-toc ol { display: grid; gap: 0.12rem; margin: 0; padding: 0; list-style: none; border-left: 1px solid #c9cbbf; }.toc-rail li, .mobile-toc li { margin: 0; }.toc-rail li a, .mobile-toc li a { display: block; border-left: 1px solid transparent; margin-left: -1px; padding: 0.4rem 0.65rem; color: #788178; font-size: 0.71rem; line-height: 1.4; text-decoration: none; }.toc-rail li a:hover, .mobile-toc li a:hover { border-color: #e76f51; color: #18211e; }.toc-rail li.nested a, .mobile-toc li.nested a { padding-left: 1.25rem; font-size: 0.67rem; }
-  .mobile-toc { display: none; }
-  .doc-pagination { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 4rem; padding-top: 1rem; border-top: 1px solid #c8c9bd; }.pagination-card { display: grid; align-content: start; gap: 0.55rem; min-height: 120px; border: 1px solid #d2d3c8; border-radius: 0.5rem; padding: 1rem; color: inherit; text-decoration: none; transition: background 150ms ease, border-color 150ms ease; }.pagination-card:hover { border-color: #aeb4a8; background: #e9e8dd; }.pagination-direction { display: flex; align-items: center; gap: 0.4rem; color: #68746b; font-size: 0.72rem; font-weight: 600; }.pagination-card strong { color: #202b24; font: 600 0.98rem "Space Grotesk Variable", sans-serif; }.pagination-card small { color: #69736c; font-size: 0.73rem; line-height: 1.5; }.pagination-card.next { text-align: right; }.pagination-card.next .pagination-direction { justify-content: flex-end; }.previous-icon { transform: rotate(180deg); }
-  @media (max-width: 1180px) {
-    .doc-layout { grid-template-columns: 190px minmax(0, 760px); justify-content: center; gap: 2rem; }
-    .toc-rail { display: none; }.mobile-toc { display: block; margin: -0.75rem 0 2rem; border: 1px solid #d2d3c8; border-radius: 0.45rem; background: #e9e8dd; }
-    .mobile-toc summary { position: relative; padding: 0.75rem 2.6rem 0.75rem 0.85rem; color: #36443b; font-size: 0.8rem; font-weight: 600; cursor: pointer; list-style: none; }.mobile-toc summary::-webkit-details-marker { display: none; }.mobile-toc summary::after { position: absolute; top: 0.86rem; right: 1rem; width: 0.48rem; height: 0.48rem; border-right: 1.5px solid #68746b; border-bottom: 1.5px solid #68746b; content: ''; transform: rotate(45deg); transition: transform 150ms ease; }.mobile-toc[open] summary::after { transform: translateY(0.2rem) rotate(225deg); }
-    .mobile-toc nav { padding: 0 0.85rem 0.85rem; }.mobile-toc ol { max-height: 45vh; overflow: auto; }
-  }
-  @media (max-width: 760px) {
-    .doc-layout { width: min(calc(100% - 1.5rem), 760px); display: block; padding: 1.5rem 0 4.5rem; }
-    .doc-rail { position: static; max-height: none; overflow: visible; margin-bottom: 1.35rem; padding: 0 0 1rem; border-bottom: 1px solid #d1d2c7; }
-    .rail-nav { display: flex; overflow-x: auto; gap: 1.25rem; margin-top: 1rem; padding: 0 0 0.35rem; scrollbar-width: thin; }.rail-section { flex: 0 0 auto; min-width: max-content; }.rail-label { margin-bottom: 0.35rem; }.rail-links { display: flex; gap: 0.35rem; }.rail-item { flex: 0 0 auto; border: 1px solid #d1d2c7; border-radius: 99px; padding: 0.42rem 0.65rem; white-space: nowrap; }.rail-item.selected { border-color: #e76f51; }
-    .doc-breadcrumb { margin-bottom: 1.6rem; font-size: 0.64rem; }.mobile-toc { margin: 0 0 1.65rem; }
-    .doc-pagination { grid-template-columns: 1fr; margin-top: 3rem; }.pagination-card { min-height: 105px; }.pagination-card.next { text-align: left; }.pagination-card.next .pagination-direction { justify-content: flex-start; }
-  }
-  @media (prefers-reduced-motion: reduce) { .rail-item, .pagination-card, .mobile-toc summary::after { transition: none; } }
-</style>
+<DocsLayout title={title} description={description} currentId={entry.id} headings={headings}>
+  <Content />
+</DocsLayout>

@@ -1,7 +1,6 @@
 # Route and URL contract
 
-**Status:** v0.1 route-segment policy decided; core behavior implemented in the initial vertical slice<br>
-**Decision date:** 2026-12-06
+This page describes the current route rules used by `check`, `dev`, and `build`.
 
 ## Goal
 
@@ -21,11 +20,11 @@ These paths show the defaults. `vjsrouter.config.json` can select different page
 
 The optional `src/pages/_layout.html` is reserved for one project-wide layout and is not a route. The optional `src/pages/404.html` is the not-found page and builds to `dist/404.html`; it is not a normal route. If the project-wide layout exists, it also wraps the custom not-found page. Static assets live in `public/` and are copied to the output root, not mixed into the page tree. The `__vjsrouter/` output path beneath the configured base path is reserved for development-server endpoints and cannot be used for public files.
 
-In the first release, other HTML files inside `src/pages/` are errors rather than silently ignored routes. Dynamic segments, catch-all routes, page aliases, nested layouts, and route-specific layout selection are deferred.
+The current release treats other HTML files inside `src/pages/` as errors rather than silently ignoring them. Dynamic segments, catch-all routes, page aliases, nested layouts, and route-specific layout selection are not supported.
 
 ## Route-segment rules
 
-**Decision for v0.1: keep route directories ASCII-only.** Each directory below `src/pages/` must use lower-case ASCII letters and digits separated by single hyphens (`about`, `getting-started`, `v2`). Reject uppercase, spaces, dots, underscores, brackets, repeated or trailing hyphens, and hidden directories with a diagnostic naming the path and rule. Unicode route folders (including NFC and NFD spellings) are rejected; the tool does not lowercase, normalize, transliterate, or silently rename route paths. This restriction applies to route directories, not to Unicode page content.
+**Route directories are ASCII-only.** Each directory below `src/pages/` must use lower-case ASCII letters and digits separated by single hyphens (`about`, `getting-started`, `v2`). Reject uppercase, spaces, dots, underscores, brackets, repeated or trailing hyphens, and hidden directories with a diagnostic naming the path and rule. Unicode route folders (including NFC and NFD spellings) are rejected; the tool does not lowercase, normalize, transliterate, or silently rename route paths. This restriction applies to route directories, not to Unicode page content.
 
 The decision favors a small and portable route contract over implicit URL/filesystem transformations. Unicode slugs need explicit choices for normalization, percent-encoding, case collisions, and filesystems that normalize names differently. Supporting them without those rules risks routes that build locally but collide or behave differently on another OS or static host. Revisit only if real user projects show ASCII routes are a meaningful blocker, and then specify those rules before widening the accepted syntax.
 

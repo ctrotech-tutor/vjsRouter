@@ -35,7 +35,7 @@ const routeFiles = [
 for (const relative of routeFiles) {
   if (!fs.existsSync(path.join(dist, relative))) throw new Error(`Missing built route: ${relative}`);
 }
-for (const endpoint of ['sitemap.xml', 'robots.txt', 'search-index.json']) {
+for (const endpoint of ['sitemap.xml', 'robots.txt', 'search-index.json', 'llms.txt']) {
   if (!fs.existsSync(path.join(dist, endpoint))) throw new Error(`Missing generated endpoint: ${endpoint}`);
 }
 const sitemap = fs.readFileSync(path.join(dist, 'sitemap.xml'), 'utf8');
@@ -48,6 +48,17 @@ const robots = fs.readFileSync(path.join(dist, 'robots.txt'), 'utf8');
 const sitemapOrigin = new URL([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)][0]?.[1] ?? 'https://invalid.example').origin;
 if (!robots.includes(`Sitemap: ${sitemapOrigin}${base}sitemap.xml`)) {
   throw new Error(`robots.txt does not point to the canonical sitemap for base ${base}.`);
+}
+if (!robots.includes(`# AI agent reference: ${sitemapOrigin}${base}llms.txt`)) {
+  throw new Error(`robots.txt does not point to the LLM reference for base ${base}.`);
+}
+const llms = fs.readFileSync(path.join(dist, 'llms.txt'), 'utf8');
+if (!llms.startsWith('# vjsRouter\n') || !llms.includes(`(${sitemapOrigin}${base}docs/)`)) {
+  throw new Error(`llms.txt is missing its title or base-aware documentation index for base ${base}.`);
+}
+for (const route of routeFiles.slice(3)) {
+  const routePath = `${base}docs/${route.slice('docs/'.length, -'index.html'.length)}`;
+  if (!llms.includes(`(${sitemapOrigin}${routePath})`)) throw new Error(`llms.txt is missing the guide link ${routePath}.`);
 }
 const searchIndex = JSON.parse(fs.readFileSync(path.join(dist, 'search-index.json'), 'utf8'));
 if (!Array.isArray(searchIndex) || searchIndex.length !== expectedSitemapPaths.length - 2 || searchIndex.some((item) => !item.href.startsWith(base))) {

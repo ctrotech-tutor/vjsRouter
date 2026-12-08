@@ -37,9 +37,15 @@ if (!Number.isSafeInteger(repeatCount) || repeatCount < 1 || repeatCount > 20) {
       process.exitCode = result.status ?? 1;
       break;
     }
-    const expectedSummary = [`# tests ${selectedTests.length}`, `# pass ${selectedTests.length}`, '# fail 0'];
-    const summaryLines = result.stdout.split(/\r?\n/);
-    if (expectedSummary.some((line) => !summaryLines.includes(line))) {
+    const summaryLines = result.stdout.split(/\r?\n/).map((line) => line.trim());
+    const tapPrefix = '(?:#|ℹ)';
+    const testsLine = new RegExp(`^${tapPrefix}\\s+tests\\s+(\\d+)$`);
+    const passLine = new RegExp(`^${tapPrefix}\\s+pass\\s+(\\d+)$`);
+    const failLine = new RegExp(`^${tapPrefix}\\s+fail\\s+(\\d+)$`);
+    const testsRun = summaryLines.map((line) => testsLine.exec(line)).find(Boolean)?.[1];
+    const testsPassed = summaryLines.map((line) => passLine.exec(line)).find(Boolean)?.[1];
+    const testsFailed = summaryLines.map((line) => failLine.exec(line)).find(Boolean)?.[1];
+    if (testsRun !== String(selectedTests.length) || testsPassed !== String(selectedTests.length) || testsFailed !== '0') {
       console.error(`Stress pass ${run} did not execute and pass all ${selectedTests.length} selected tests.`);
       process.exitCode = 1;
       break;

@@ -8,7 +8,7 @@
   "author": "Odejobi Abiola Samuel",
   "repository": {
     "type": "git",
-    "url": "https://github.com/ctrotech-tutor/vjsRouter.git"
+    "url": "git+https://github.com/ctrotech-tutor/vjsRouter.git"
   },
   "bugs": {
     "url": "https://github.com/ctrotech-tutor/vjsRouter/issues"
@@ -30,7 +30,7 @@
     "node": ">=22.18.0"
   },
   "bin": {
-    "vjsrouter": "./lib/cli.js"
+    "vjsrouter": "lib/cli.js"
   },
   "files": [
     "lib/",

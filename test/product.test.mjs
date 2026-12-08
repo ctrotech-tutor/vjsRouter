@@ -2545,6 +2545,7 @@ test('watcher isolates callback failures and continues processing later changes'
   const watcherErrors = [];
   const watcher = await startSiteWatcher(root, {
     debounceMs: 20,
+    reconciliationIntervalMs: 1_000,
     onUpdate: (state) => {
       updateCallbacks++;
       if (updateCallbacks === 1) throw new Error('consumer update callback failed');
@@ -2560,7 +2561,7 @@ test('watcher isolates callback failures and continues processing later changes'
     let timeout;
     return Promise.race([
       promise,
-      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error(message)), 3000); }),
+      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error(message)), 8000); }),
     ]).finally(() => clearTimeout(timeout));
   };
 

@@ -1,11 +1,21 @@
 import { syncBuiltinESMExports } from 'node:module';
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import fs from 'node:fs';
 
 const originalWatch = fs.watch;
 const injectedFailures = Number(process.env.VJSROUTER_TEST_WATCH_FAILURES ?? 0);
-const runtimeErrorPath = process.env.VJSROUTER_TEST_WATCH_RUNTIME_ERROR_PATH;
-const droppedEventPaths = new Set(JSON.parse(process.env.VJSROUTER_TEST_DROP_WATCH_EVENTS_PATHS ?? '[]').map((target) => path.resolve(target)));
+let runtimeErrorPath = process.env.VJSROUTER_TEST_WATCH_RUNTIME_ERROR_PATH;
+const canonicalPath = (target) => {
+  const resolved = path.resolve(target);
+  try {
+    return realpathSync.native(resolved);
+  } catch {
+    return resolved;
+  }
+};
+if (runtimeErrorPath) runtimeErrorPath = canonicalPath(runtimeErrorPath);
+const droppedEventPaths = new Set(JSON.parse(process.env.VJSROUTER_TEST_DROP_WATCH_EVENTS_PATHS ?? '[]').map(canonicalPath));
 let calls = 0;
 let successfulWatches = 0;
 let runtimeErrorInjected = false;
@@ -18,13 +28,14 @@ fs.watch = (...args) => {
     Object.assign(failure, { code: 'EIO' });
     throw failure;
   }
-  const watchArguments = droppedEventPaths.has(path.resolve(args[0])) && typeof args[2] === 'function'
+  const watchPath = canonicalPath(args[0]);
+  const watchArguments = droppedEventPaths.has(watchPath) && typeof args[2] === 'function'
     ? [args[0], args[1], () => {}]
     : args;
   const watcher = originalWatch(...watchArguments);
   successfulWatches += 1;
   if (successfulWatches === 4) console.log('TEST_WATCH_SET_READY');
-  if (runtimeErrorPath && path.resolve(args[0]) === path.resolve(runtimeErrorPath)) {
+  if (runtimeErrorPath && watchPath === runtimeErrorPath) {
     rootWatchCount += 1;
     console.log(`TEST_ROOT_WATCH_COUNT ${rootWatchCount}`);
     if (!runtimeErrorInjected) {

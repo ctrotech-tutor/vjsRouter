@@ -10,7 +10,7 @@ import { lstat, mkdtemp, mkdir, readFile, readdir, rename, rm, symlink, truncate
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildSite, checkSite } from '../lib/build/build.js';
 import { composeLayout } from '../lib/html/compose.js';
 import { renderNotFound, renderSourcePage } from '../lib/html/render.js';
@@ -83,7 +83,7 @@ function runBuildWithInjectedFsFailure(root, {
   crashAfterPromotion = false,
   failRecoveryMetadata = false,
 } = {}) {
-  return spawnSync(process.execPath, ['--import', renameFailureHook, cliEntry, 'build'], {
+  return spawnSync(process.execPath, ['--import', pathToFileURL(renameFailureHook).href, cliEntry, 'build'], {
     cwd: root,
     encoding: 'utf8',
     env: {
@@ -101,7 +101,7 @@ function runBuildWithInjectedFsFailure(root, {
 }
 
 function startWatcherTestHarness(root, environment) {
-  const child = spawn(process.execPath, ['--import', watcherFailureHook, watcherRetryHarness], {
+  const child = spawn(process.execPath, ['--import', pathToFileURL(watcherFailureHook).href, watcherRetryHarness], {
     cwd: root,
     env: { ...process.env, ...environment },
     stdio: ['pipe', 'pipe', 'pipe'],
@@ -401,7 +401,16 @@ test('normalizes Windows-authored directory separators consistently across check
   const waiters = [];
   const watcher = await startSiteWatcher(root, {
     debounceMs: 25,
-    onUpdate: (state) => waiters.splice(0).forEach((resolve) => resolve(state)),
+    reconciliationIntervalMs: 1_000,
+    onUpdate: (state) => {
+      for (let index = waiters.length - 1; index >= 0; index -= 1) {
+        const waiter = waiters[index];
+        if (!waiter.matches(state)) continue;
+        waiters.splice(index, 1);
+        clearTimeout(waiter.timeout);
+        waiter.resolve(state);
+      }
+    },
   });
   const server = await startDevServer(watcher.state, { host: '127.0.0.1', port: 0 });
   const address = server.address();
@@ -422,12 +431,18 @@ test('normalizes Windows-authored directory separators consistently across check
   assert.equal((await fetch(`${base}/`)).status, 404);
   const baseCss = await fetch(`${base}/docs/site.css`);
   assert.match(await baseCss.text(), /\/docs\/images\/site\.svg/);
-  const waitForUpdate = () => new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => reject(new Error('Timed out waiting for a configuration update.')), 3000);
-    waiters.push((state) => {
-      clearTimeout(timeout);
-      resolve(state);
-    });
+  const waitForUpdate = (matches, description) => new Promise((resolve, reject) => {
+    const waiter = {
+      matches,
+      resolve,
+      reject,
+      timeout: setTimeout(() => {
+        const index = waiters.indexOf(waiter);
+        if (index !== -1) waiters.splice(index, 1);
+        reject(new Error(`Timed out waiting for ${description}.`));
+      }, 6_000),
+    };
+    waiters.push(waiter);
   });
 
   try {
@@ -439,7 +454,10 @@ test('normalizes Windows-authored directory separators consistently across check
     await writeFile(path.join(alternatePages, 'about', 'index.html'), page('About', '<h1>About from alternate pages</h1>'));
     await writeFile(path.join(alternatePublic, 'alternate.txt'), 'alternate public directory');
 
-    let updated = waitForUpdate();
+    let updated = waitForUpdate(
+      (state) => state.error === null && state.manifest.pagesDirectory === alternatePages && state.basePath === '/manual/v2/',
+      'the new directory and base-path configuration to become active',
+    );
     await writeConfig({
       pagesDirectory: 'alternate/pages',
       publicDirectory: 'alternate/assets',
@@ -460,7 +478,10 @@ test('normalizes Windows-authored directory separators consistently across check
     assert.equal(await asset.text(), 'alternate public directory');
     assert.equal((await fetch(`${base}/alternate.txt`)).status, 404);
 
-    updated = waitForUpdate();
+    updated = waitForUpdate(
+      (state) => state.error === null && state.manifest.routes.some((route) => route.pathname === '/manual/v2/guides/'),
+      'the newly added guide route to become active',
+    );
     const guides = path.join(alternatePages, 'guides');
     await mkdir(guides);
     await writeFile(path.join(guides, 'index.html'), page('Guides', '<h1>Guides</h1>'));

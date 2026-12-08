@@ -101,7 +101,7 @@ test('packed package installs in an isolated consumer and its CLI checks and bui
   assert.equal(installedManifest.bin.vjsrouter, './lib/cli.js');
   assert.equal(installedManifest.private, true, 'the package stays private until the owner separately authorizes publication.');
   assert.equal(installedManifest.license, 'MIT');
-  assert.match(await readFile(path.join(consumerDirectory, 'node_modules', 'vjsrouter', 'LICENSE'), 'utf8'), /^MIT License\n\nCopyright © 2026 Odejobi Abiola Samuel/m);
+  assert.match(await readFile(path.join(consumerDirectory, 'node_modules', 'vjsrouter', 'LICENSE'), 'utf8'), /^MIT License\r?\n\r?\nCopyright © 2026 Odejobi Abiola Samuel/m);
   assert.equal(installedManifest.repository.url, 'https://github.com/ctrotech-tutor/vjsRouter.git');
   assert.equal(installedManifest.author, 'Odejobi Abiola Samuel');
   assert.deepEqual(installedManifest.publishConfig, { access: 'public', provenance: true });

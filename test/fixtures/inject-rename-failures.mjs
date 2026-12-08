@@ -1,11 +1,12 @@
 import { syncBuiltinESMExports } from 'node:module';
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import fsPromises from 'node:fs/promises';
 
 const originalRename = fsPromises.rename;
 const originalRemove = fsPromises.rm;
 const originalWriteFile = fsPromises.writeFile;
-const outputDirectory = process.env.VJSROUTER_TEST_RENAME_FAILURE_OUTPUT;
+const rawOutputDirectory = process.env.VJSROUTER_TEST_RENAME_FAILURE_OUTPUT;
 const failPromotion = process.env.VJSROUTER_TEST_FAIL_PROMOTION === '1';
 const failRollback = process.env.VJSROUTER_TEST_FAIL_ROLLBACK === '1';
 const failBackupMove = process.env.VJSROUTER_TEST_FAIL_BACKUP_MOVE === '1';
@@ -14,10 +15,25 @@ const crashAfterBackupMove = process.env.VJSROUTER_TEST_CRASH_AFTER_BACKUP_MOVE 
 const crashAfterPromotion = process.env.VJSROUTER_TEST_CRASH_AFTER_PROMOTION === '1';
 const failRecoveryMetadata = process.env.VJSROUTER_TEST_FAIL_RECOVERY_METADATA === '1';
 
+function canonicalPath(target) {
+  const resolved = path.resolve(target);
+  try {
+    return realpathSync.native(resolved);
+  } catch {
+    try {
+      return path.join(realpathSync.native(path.dirname(resolved)), path.basename(resolved));
+    } catch {
+      return resolved;
+    }
+  }
+}
+
+const outputDirectory = rawOutputDirectory ? canonicalPath(rawOutputDirectory) : undefined;
+
 if (outputDirectory && (failPromotion || failRollback || failBackupMove || failBackupCleanup || crashAfterBackupMove || crashAfterPromotion || failRecoveryMetadata)) {
   fsPromises.rename = async (source, destination) => {
-    const sourcePath = path.resolve(source);
-    const destinationPath = path.resolve(destination);
+    const sourcePath = canonicalPath(source);
+    const destinationPath = canonicalPath(destination);
     const sourceName = path.basename(sourcePath);
     const destinationName = path.basename(destinationPath);
     const isPromotion = sourceName.startsWith('.vjsrouter-build-');

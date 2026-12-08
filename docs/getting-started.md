@@ -2,14 +2,14 @@
 
 This guide builds a small multi-page site from complete HTML documents. Pages work as ordinary document navigations; vjsRouter discovers their routes, composes one optional shared layout, serves them locally, and writes static files for deployment.
 
-> **Availability:** Install the published package from npm with the command below. If the first release is not yet available in the registry, use the local-tarball option in the next section to test the current source; it does not publish the package.
+> **Release status:** The first public npm release is still being finalized. Until `vjsrouter@0.1.0` appears in the npm registry, use the local-tarball workflow below. The tarball is only for local testing; it does not publish the package.
 
 ## Requirements
 
 - Node.js 22.18 or newer
 - npm
 
-## Install the published package
+## Install from npm
 
 In your site directory, install vjsRouter as a development dependency and add the CLI commands to the site's `package.json`:
 
@@ -213,14 +213,7 @@ Open `/` and `/about/` in the local server. The links use normal browser navigat
 
 `check` and `build` exit nonzero when the project is invalid and print the actionable message to stderr. Common examples:
 
-| Message excerpt | What to check |
-| --- | --- |
-| `Pages directory not found: … Create …/index.html to get started.` | Confirm `pagesDirectory` points at the intended source tree and add its root `index.html`. |
-| `Invalid page … must be a complete HTML document with a doctype, <html>, <head>, and <body>.` | Make the page a complete document rather than an HTML fragment. Each page also needs exactly one `<title>`. |
-| `vjsrouter.config.json: "basePath" segments must use lower-case ASCII letters and digits…` | Use a URL prefix such as `/manual/`; do not put a host name, query, fragment, percent escape, or uppercase segment in `basePath`. |
-| `A build for … is already running or left an interrupted lock…` | First confirm no build is active. If a build was interrupted, follow the recovery instructions in the [configuration reference](design/configuration-contract.md) before removing the lock; never delete it while a build may still be running. |
-
-The CLI intentionally prints concise human messages rather than internal diagnostic codes. The codes and context are implementation details, not a programmatic API.
+For a broader set of fixes for invalid pages, configuration, watcher updates, and host-side 404s, see [Troubleshooting](troubleshooting.md). The CLI prints actionable human-readable messages; internal diagnostic codes and context are implementation details, not a programmatic API.
 
 ## Optional: deploy below a host path
 
@@ -239,13 +232,17 @@ By default, the generated site assumes it is mounted at the host root. If you pl
 
 The configured base path is normalized with a trailing slash. vjsRouter prefixes supported root-relative URLs in HTML and CSS; for example, `/about/` becomes `/manual/about/`, and `/assets/site.css` becomes `/manual/assets/site.css`. The files in `dist/` keep the same relative structure. Configure the host to mount that output tree at `/manual/`; do not copy it to the host root and expect the prefixed links to work.
 
-After adding the configuration, run `npm run check` and `npm run build` again. Test the deployed home page, a nested page loaded directly, its CSS and other assets, slash behavior, and a missing URL. Static hosts differ in how they map directory indexes, redirects, and `404.html`; vjsRouter's reference mount test does not certify a particular provider. Real-provider behavior is still being verified.
+After adding the configuration, run `npm run check` and `npm run build` again. Configure the host to mount the output at the same prefix, then directly test the home page, one nested page, its assets, slash behavior, and an unknown URL. Static hosts differ in how they resolve directory indexes, redirects, and `404.html`; see [Deploy a site](deployment.md) for a verification checklist.
 
 ## Where to go next
 
-- [Project configuration reference](design/configuration-contract.md)
-- [Route behavior and path rules](design/route-contract.md)
-- [Base-path behavior](design/base-path-contract.md)
-- [Current implementation status and known limitations](design/project-status.md)
+- [How vjsRouter works](project-model.md)
+- [CLI reference](cli-reference.md)
+- [Project configuration](design/configuration-contract.md)
+- [Route and URL rules](design/route-contract.md)
+- [HTML documents and shared layouts](layouts-and-html.md)
+- [Local development server](development-server.md)
+- [Deploy a site](deployment.md)
+- [Troubleshooting](troubleshooting.md)
 
-The project currently supports concrete pages, one optional project-wide layout, static output, and a local development server. Dynamic or catch-all routes, aliases, per-page layouts, client-side navigation, server/API features, and framework integrations are intentionally outside this first slice.
+The v0.1 scope is concrete pages, one optional project-wide layout, static output, and a local development server. Dynamic or catch-all routes, aliases, per-page layouts, client-side navigation, server/API features, and framework integrations are intentionally out of scope.

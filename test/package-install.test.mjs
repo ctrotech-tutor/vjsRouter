@@ -59,6 +59,12 @@ test('packed package installs in an isolated consumer and its CLI checks and bui
   assert.ok(packedPaths.has('LICENSE'), 'the tarball must include the selected license text.');
   for (const requiredFile of [
     'docs/getting-started.md',
+    'docs/project-model.md',
+    'docs/cli-reference.md',
+    'docs/layouts-and-html.md',
+    'docs/development-server.md',
+    'docs/deployment.md',
+    'docs/troubleshooting.md',
     'docs/design/route-contract.md',
     'docs/design/configuration-contract.md',
     'docs/design/base-path-contract.md',
@@ -68,6 +74,7 @@ test('packed package installs in an isolated consumer and its CLI checks and bui
   for (const internalFile of [
     'docs/design/project-status.md',
     'docs/design/initial-product-brief.md',
+    'docs/design/dev-server-contract.md',
     'docs/design/performance-benchmark.md',
     'docs/design/layout-composition-spike.md',
   ]) {
@@ -76,6 +83,26 @@ test('packed package installs in an isolated consumer and its CLI checks and bui
   const readme = await readFile(path.join(packageSourceDirectory, 'README.md'), 'utf8');
   for (const [, linkedFile] of readme.matchAll(/\]\((docs\/[^)#]+\.md)\)/g)) {
     assert.ok(packedPaths.has(linkedFile), `README links to ${linkedFile}, which must be present in the tarball.`);
+  }
+  for (const document of [
+    'docs/getting-started.md',
+    'docs/project-model.md',
+    'docs/cli-reference.md',
+    'docs/layouts-and-html.md',
+    'docs/development-server.md',
+    'docs/deployment.md',
+    'docs/troubleshooting.md',
+    'docs/design/route-contract.md',
+    'docs/design/configuration-contract.md',
+    'docs/design/base-path-contract.md',
+  ]) {
+    const source = await readFile(path.join(packageSourceDirectory, document), 'utf8');
+    for (const [, target] of source.matchAll(/\]\(([^)]+)\)/g)) {
+      const relativeTarget = target.split(/[?#]/, 1)[0];
+      if (!relativeTarget || /^[a-z][a-z\d+.-]*:/i.test(relativeTarget) || relativeTarget.startsWith('/')) continue;
+      const resolvedTarget = path.posix.normalize(path.posix.join(path.posix.dirname(document), relativeTarget));
+      assert.ok(packedPaths.has(resolvedTarget), `${document} links to ${resolvedTarget}, which must be present in the tarball.`);
+    }
   }
 
   const tarballPath = path.join(packDirectory, packed.filename);

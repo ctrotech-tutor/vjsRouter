@@ -35,6 +35,12 @@
   "files": [
     "lib/",
     "docs/getting-started.md",
+    "docs/project-model.md",
+    "docs/cli-reference.md",
+    "docs/layouts-and-html.md",
+    "docs/development-server.md",
+    "docs/deployment.md",
+    "docs/troubleshooting.md",
     "docs/design/route-contract.md",
     "docs/design/configuration-contract.md",
     "docs/design/base-path-contract.md"

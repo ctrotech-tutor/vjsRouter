@@ -19,14 +19,35 @@ if (build.status !== 0) process.exit(build.status ?? 1);
 const dist = path.join(root, 'dist');
 const routeFiles = [
   'index.html',
+  '404.html',
   'docs/index.html',
   'docs/getting-started/index.html',
+  'docs/project-model/index.html',
+  'docs/layouts-and-html/index.html',
   'docs/design/route-contract/index.html',
   'docs/design/configuration-contract/index.html',
   'docs/design/base-path-contract/index.html',
+  'docs/cli-reference/index.html',
+  'docs/development-server/index.html',
+  'docs/deployment/index.html',
+  'docs/troubleshooting/index.html',
 ];
 for (const relative of routeFiles) {
   if (!fs.existsSync(path.join(dist, relative))) throw new Error(`Missing built route: ${relative}`);
+}
+for (const endpoint of ['sitemap.xml', 'robots.txt']) {
+  if (!fs.existsSync(path.join(dist, endpoint))) throw new Error(`Missing generated endpoint: ${endpoint}`);
+}
+const sitemap = fs.readFileSync(path.join(dist, 'sitemap.xml'), 'utf8');
+const sitemapPaths = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, value]) => new URL(value, 'https://verify.invalid').pathname);
+const expectedSitemapPaths = [base, `${base}docs/`, ...routeFiles.slice(3).map((route) => `${base}docs/${route.slice('docs/'.length, -'index.html'.length)}`)];
+if (sitemapPaths.length !== expectedSitemapPaths.length || expectedSitemapPaths.some((expected) => !sitemapPaths.includes(expected))) {
+  throw new Error(`Sitemap does not contain the expected canonical pages for base ${base}.`);
+}
+const robots = fs.readFileSync(path.join(dist, 'robots.txt'), 'utf8');
+const sitemapOrigin = new URL([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)][0]?.[1] ?? 'https://invalid.example').origin;
+if (!robots.includes(`Sitemap: ${sitemapOrigin}${base}sitemap.xml`)) {
+  throw new Error(`robots.txt does not point to the canonical sitemap for base ${base}.`);
 }
 const htmlFiles = [];
 function walk(directory) {
@@ -38,18 +59,51 @@ function walk(directory) {
 }
 walk(dist);
 const references = new Set();
+const siteOrigin = new URL(process.env.DOCS_SITE ?? 'https://vjsrouter.vercel.app').origin;
+const basePrefix = base === '/' ? '' : base.slice(0, -1);
 for (const file of htmlFiles) {
   const html = fs.readFileSync(file, 'utf8');
+  const headStart = html.indexOf('<head');
+  const headEnd = html.indexOf('</head>', headStart);
+  const headHtml = headStart === -1 || headEnd === -1 ? '' : html.slice(headStart, headEnd);
+  if ((headHtml.split('<title').length - 1) !== 1) {
+    throw new Error(`Expected exactly one document <title> in ${path.relative(dist, file)}.`);
+  }
+  const relativeHtml = path.relative(dist, file).split(path.sep).join('/');
+  if (relativeHtml === '404.html') {
+    if (!html.includes('<meta name="robots" content="noindex, follow"')) {
+      throw new Error('The not-found document must not be indexed.');
+    }
+  } else {
+    const routePath = relativeHtml === 'index.html'
+      ? '/'
+      : `/${relativeHtml.endsWith('/index.html') ? relativeHtml.slice(0, -'index.html'.length) : relativeHtml}`;
+    const canonical = html.match(/<link rel="canonical" href="([^"]+)"/);
+    const expectedCanonical = new URL(`${basePrefix}${routePath}`, siteOrigin).toString();
+    if (!canonical || canonical[1] !== expectedCanonical) {
+      throw new Error(`Canonical URL for ${relativeHtml} should be ${expectedCanonical}.`);
+    }
+  }
   for (const match of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
     const href = match[1].replaceAll('&amp;', '&');
-    if (!href.startsWith(base) || href.startsWith('http') || href.startsWith('data:') || href.startsWith('#')) continue;
-    const pathname = href.slice(base.length).split(/[?#]/, 1)[0];
-    if (!pathname || pathname.endsWith('/')) continue;
-    references.add(pathname);
+    if (href.startsWith('data:') || href.startsWith('#')) continue;
+    let parsed;
+    try {
+      parsed = new URL(href, 'https://verify.invalid');
+    } catch {
+      throw new Error(`Invalid link in ${path.relative(dist, file)}: ${href}`);
+    }
+    if (parsed.origin !== 'https://verify.invalid' || !parsed.pathname.startsWith(base)) continue;
+    let relative = parsed.pathname.slice(base.length);
+    if (!relative) relative = 'index.html';
+    else if (relative.endsWith('/')) relative += 'index.html';
+    relative = path.posix.normalize(relative);
+    if (relative === '..' || relative.startsWith('../')) throw new Error(`Link escapes the static output under base ${base}: ${href}`);
+    references.add(relative);
   }
 }
 for (const relative of references) {
-  if (!fs.existsSync(path.join(dist, relative))) throw new Error(`Broken static asset under base ${base}: ${relative}`);
+  if (!fs.existsSync(path.join(dist, ...relative.split('/')))) throw new Error(`Broken internal page or asset under base ${base}: ${relative}`);
 }
 const cssFiles = [...references].filter((file) => file.endsWith('.css'));
 if (cssFiles.length === 0) throw new Error(`No CSS assets referenced under ${base}`);
@@ -67,4 +121,4 @@ for (const fontUrl of fontUrls) {
   const relative = fontUrl.slice(base.length).split(/[?#]/, 1)[0];
   if (!fs.existsSync(path.join(dist, relative))) throw new Error(`Broken font asset under base ${base}: ${relative}`);
 }
-console.log(`Verified ${routeFiles.length} static routes, ${references.size} linked assets, Tailwind output, and ${fontUrls.length} font URLs for base ${base}`);
+console.log(`Verified ${routeFiles.length - 1} content routes, the 404 page, sitemap and robots, ${references.size} internal links/assets, Tailwind output, and ${fontUrls.length} font URLs for base ${base}`);

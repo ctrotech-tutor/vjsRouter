@@ -1,19 +1,33 @@
 ---
 import '../styles/global.css';
-import { documentation, docsHref, homeHref } from '../data/docs';
+import { getCollection } from 'astro:content';
+import { documentation, documentHref, docsHref, homeHref } from '../data/docs';
 
 interface Props {
   title: string;
   description: string;
   active?: string;
+  noindex?: boolean;
 }
 
-const { title, description, active = '' } = Astro.props;
+const { title, description, active = '', noindex = false } = Astro.props;
+const entries = await getCollection('docs');
+const contentById = new Map(entries.map((entry) => [entry.id, entry.body]));
 const searchData = documentation.map((doc) => ({
   title: doc.title,
   summary: doc.summary,
-  href: `${import.meta.env.BASE_URL.replace(/\/$/, '')}/docs/${doc.id}/`,
+  href: documentHref(doc.id),
+  searchable: `${doc.title} ${doc.summary} ${doc.keywords.join(' ')} ${contentById.get(doc.id) ?? ''}`
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/[\\`*_#>|]/g, ' ')
+    .toLowerCase(),
 }));
+const basePath = import.meta.env.BASE_URL;
+const currentPath = Astro.url.pathname;
+const canonicalPath = currentPath.startsWith(basePath)
+  ? currentPath
+  : `${basePath}${currentPath.replace(/^\//, '')}`;
+const canonicalUrl = !noindex && Astro.site ? new URL(canonicalPath, Astro.site).toString() : undefined;
 ---
 <!doctype html>
 <html lang="en">
@@ -22,7 +36,13 @@ const searchData = documentation.map((doc) => ({
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#18211e" />
     <meta name="description" content={description} />
-    <title>{title} · vjsRouter field guide</title>
+    {noindex && <meta name="robots" content="noindex, follow" />}
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={`${title} · vjsRouter`} />
+    <meta property="og:description" content={description} />
+    {canonicalUrl && <link rel="canonical" href={canonicalUrl} />}
+    {canonicalUrl && <meta property="og:url" content={canonicalUrl} />}
+    <title>{title} · vjsRouter docs</title>
     <link rel="icon" type="image/svg+xml" href={`${import.meta.env.BASE_URL}mark.svg`} />
   </head>
   <body>
@@ -41,27 +61,28 @@ const searchData = documentation.map((doc) => ({
           <span class="brand-type">vjs<span>Router</span></span>
         </a>
         <nav class="top-nav" aria-label="Main navigation">
-          <a class:list={["top-link", { active: active.startsWith('/docs') }]} href={docsHref}>Documentation</a>
+          <a class:list={["top-link", { active: active.startsWith('/docs') }]} href={docsHref} aria-current={active.startsWith('/docs') ? 'page' : undefined}>Documentation</a>
           <a class="top-link" href="https://github.com/ctrotech-tutor/vjsRouter" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
           <button class="search-trigger" type="button" data-search-open aria-haspopup="dialog" aria-controls="search-dialog">
             <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="8.7" cy="8.7" r="5.7" stroke="currentColor" stroke-width="1.6"/><path d="m13 13 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-            <span>Search docs</span><kbd>⌘ K</kbd>
+            <span>Search docs</span><kbd>Ctrl / ⌘ K</kbd>
           </button>
         </nav>
       </div>
     </header>
 
     <dialog id="search-dialog" class="search-dialog" aria-labelledby="search-title">
-      <form method="dialog" class="search-form">
+      <div class="search-form" role="search">
         <div class="search-field-wrap">
           <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="8.7" cy="8.7" r="5.7" stroke="currentColor" stroke-width="1.6"/><path d="m13 13 4 4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
           <label class="sr-only" for="doc-search">Search documentation</label>
           <input id="doc-search" type="search" placeholder="Search routes, config, deployment…" autocomplete="off" />
-          <button class="search-close" value="close" aria-label="Close search">Esc</button>
+          <button class="search-close" type="button" data-search-close aria-label="Close search">Esc</button>
         </div>
-        <p id="search-title" class="search-hint">Find a page in the field guide</p>
-        <div id="search-results" class="search-results" aria-live="polite"></div>
-      </form>
+        <p id="search-title" class="search-hint">Search titles and guide content</p>
+        <p id="search-status" class="search-status" aria-live="polite">Start typing to search the field guide.</p>
+        <div id="search-results" class="search-results" aria-label="Search results"></div>
+      </div>
     </dialog>
 
     <main id="main"><slot /></main>
@@ -69,7 +90,7 @@ const searchData = documentation.map((doc) => ({
     <footer class="site-footer">
       <div class="footer-inner">
         <div class="footer-brand"><span class="eyebrow">Built for plain HTML</span><p>Make the file tree do the explaining.</p></div>
-        <div class="footer-meta"><span>vjsRouter · static-first, intentionally small</span><span>Odejobi Abiola Samuel · ctrotech tutor insights</span><a href="https://github.com/ctrotech-tutor/vjsRouter" target="_blank" rel="noreferrer">Source on GitHub ↗</a></div>
+        <div class="footer-meta"><span>vjsRouter · static-first, intentionally small</span><span>MIT licensed · © 2026 Odejobi Abiola Samuel</span><a href="https://github.com/ctrotech-tutor/vjsRouter" target="_blank" rel="noreferrer">Source on GitHub ↗</a></div>
       </div>
     </footer>
 
@@ -77,25 +98,26 @@ const searchData = documentation.map((doc) => ({
       const dialog = document.querySelector('#search-dialog');
       const input = document.querySelector('#doc-search');
       const resultList = document.querySelector('#search-results');
+      const searchStatus = document.querySelector('#search-status');
       const openButtons = document.querySelectorAll('[data-search-open]');
-      const openSearch = () => {
-        if (!dialog?.open) dialog?.showModal();
-        input?.focus();
-      };
-      openButtons.forEach((button) => button.addEventListener('click', openSearch));
-      document.addEventListener('keydown', (event) => {
-        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-          event.preventDefault();
-          openSearch();
-        }
-      });
-      input?.addEventListener('input', () => {
+      const closeButton = document.querySelector('[data-search-close]');
+
+      const renderResults = () => {
+        if (!input || !resultList || !searchStatus) return;
         const query = input.value.trim().toLowerCase();
         const matches = query
-          ? searchData.filter((item) => `${item.title} ${item.summary}`.toLowerCase().includes(query))
-          : searchData;
-        if (!resultList) return;
+          ? searchData.filter((item) => item.searchable.includes(query)).slice(0, 12)
+          : [];
         resultList.replaceChildren();
+        if (!query) {
+          searchStatus.textContent = 'Start typing to search titles and guide content.';
+          return;
+        }
+        if (matches.length === 0) {
+          searchStatus.textContent = 'No matching pages. Try another word or phrase.';
+          return;
+        }
+        searchStatus.textContent = `${matches.length}${matches.length === 12 ? '+' : ''} matching ${matches.length === 1 ? 'page' : 'pages'}.`;
         for (const item of matches) {
           const link = document.createElement('a');
           link.href = item.href;
@@ -106,6 +128,21 @@ const searchData = documentation.map((doc) => ({
           summary.textContent = item.summary;
           link.append(title, summary);
           resultList.append(link);
+        }
+      };
+      const openSearch = () => {
+        if (!dialog?.open) dialog?.showModal();
+        renderResults();
+        input?.focus();
+      };
+
+      openButtons.forEach((button) => button.addEventListener('click', openSearch));
+      closeButton?.addEventListener('click', () => dialog?.close());
+      input?.addEventListener('input', renderResults);
+      document.addEventListener('keydown', (event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+          event.preventDefault();
+          openSearch();
         }
       });
       dialog?.addEventListener('click', (event) => {
@@ -125,6 +162,7 @@ const searchData = documentation.map((doc) => ({
   .top-nav { display: flex; align-items: center; gap: clamp(1rem, 3vw, 2.5rem); }
   .top-link { color: #c1c8bd; font-size: 0.88rem; text-decoration: none; transition: color 150ms ease; }
   .top-link:hover, .top-link.active { color: #f2f1e8; }
+  .top-link[aria-current="page"] { text-decoration: underline; text-decoration-color: #d7f36a; text-underline-offset: 0.45rem; }
   .search-trigger { min-height: 39px; display: flex; align-items: center; gap: 0.55rem; padding: 0.4rem 0.55rem 0.4rem 0.7rem; border: 1px solid #414b44; border-radius: 0.45rem; background: #202a25; color: #bcc4b9; cursor: pointer; font-size: 0.76rem; }
   .search-trigger svg, .search-field-wrap svg { width: 17px; height: 17px; }
   .search-trigger kbd { margin-left: 0.5rem; border: 1px solid #4b554d; border-radius: 0.25rem; padding: 0.13rem 0.3rem; color: #8e9990; font: 0.62rem "IBM Plex Mono", monospace; }
@@ -136,6 +174,7 @@ const searchData = documentation.map((doc) => ({
   .search-field-wrap input:focus-visible { outline: 0; }
   .search-close { border: 1px solid #c8c9bd; border-radius: 0.3rem; background: transparent; padding: 0.25rem 0.4rem; color: #69726c; font: 0.62rem "IBM Plex Mono", monospace; cursor: pointer; }
   .search-hint { margin: 0.8rem 0 0.5rem; color: #69726c; font: 0.62rem "IBM Plex Mono", monospace; text-transform: uppercase; letter-spacing: 0.09em; }
+  .search-status { margin: 0 0 0.5rem; color: #7b847c; font-size: 0.75rem; }
   .search-results { display: grid; gap: 0.25rem; max-height: 55vh; overflow: auto; }
   .search-result { display: grid; gap: 0.2rem; border-radius: 0.45rem; padding: 0.7rem; text-decoration: none; }
   .search-result:hover, .search-result:focus-visible { background: #e6e6d9; }

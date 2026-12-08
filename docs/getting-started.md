@@ -2,17 +2,30 @@
 
 This guide builds a small multi-page site from complete HTML documents. Pages work as ordinary document navigations; vjsRouter discovers their routes, composes one optional shared layout, serves them locally, and writes static files for deployment.
 
-> **Availability:** vjsRouter is currently an unreleased private package. It is not available through `npm install vjsrouter` from the public npm registry. The steps below show how to install the local tarball when you have access to this repository. They do not publish the package.
+> **Availability:** Install the published package from npm with the command below. If the first release is not yet available in the registry, use the local-tarball option in the next section to test the current source; it does not publish the package.
 
 ## Requirements
 
 - Node.js 22.18 or newer
 - npm
-- A checkout of this repository and permission to use its local package tarball
 
-## Build and install the local package
+## Install the published package
 
-In the cloned vjsRouter repository, install the development dependencies and pack the files that a consumer installs. The `prepack` lifecycle builds the CLI before creating the tarball, so a separate `npm run build:tool` step is not required:
+In your site directory, install vjsRouter as a development dependency and add the CLI commands to the site's `package.json`:
+
+```sh
+mkdir field-notes
+cd field-notes
+npm init -y
+npm install --save-dev vjsrouter
+npm pkg set "scripts.dev=vjsrouter dev" "scripts.check=vjsrouter check" "scripts.build=vjsrouter build"
+```
+
+The folder commands use POSIX shell syntax. In PowerShell, create the site directory with `New-Item -ItemType Directory field-notes`, then use `Set-Location field-notes`. To confirm which package version is installed, run `npm exec -- vjsrouter --version` from the site directory.
+
+## Test an unpublished checkout from a local tarball
+
+If you are developing vjsRouter before a version is available on npm, the `prepack` lifecycle builds the CLI before packing, so a separate `npm run build:tool` step is not required. From the cloned vjsRouter repository, run:
 
 ```sh
 npm ci
@@ -20,9 +33,9 @@ mkdir -p ../vjsrouter-package
 npm pack --pack-destination ../vjsrouter-package
 ```
 
-The package directory is placed beside the clone so a sibling site can install it. The generated file is currently named `vjsrouter-0.1.0.tgz`; use the filename printed by `npm pack` if the version changes. The folder commands below use POSIX shell syntax. In PowerShell, create the package directory with `New-Item -ItemType Directory -Force ../vjsrouter-package | Out-Null` instead of `mkdir -p`.
+The package directory is placed beside the clone. The generated file is currently named `vjsrouter-0.1.0.tgz`; use the filename printed by `npm pack` if the version changes. In PowerShell, create the folder with `New-Item -ItemType Directory -Force ../vjsrouter-package | Out-Null` instead of `mkdir -p`.
 
-Create a site directory beside both `vjsRouter/` and `vjsrouter-package/`, then initialize it and install the tarball. For example, if the site directory is named `field-notes` (in PowerShell, use `New-Item -ItemType Directory field-notes` followed by `Set-Location field-notes` instead of `mkdir` and `cd`):
+Create a sibling site directory, initialize it, and install the tarball (in PowerShell, use `New-Item -ItemType Directory field-notes` followed by `Set-Location field-notes`):
 
 ```sh
 mkdir field-notes
@@ -30,25 +43,6 @@ cd field-notes
 npm init -y
 npm install --save-dev ../vjsrouter-package/vjsrouter-0.1.0.tgz
 ```
-
-Add scripts to the site's `package.json` so the commands are easy to remember:
-
-```sh
-npm pkg set "scripts.dev=vjsrouter dev" "scripts.check=vjsrouter check" "scripts.build=vjsrouter build"
-```
-
-To confirm which local package version the site resolves, run `npm exec -- vjsrouter --version` from the site directory.
-
-The resulting workspace has three sibling directories:
-
-```text
-workspace/
-├── vjsRouter/          # this repository
-├── vjsrouter-package/  # local npm tarball
-└── field-notes/        # your site
-```
-
-If your directories are arranged differently, adjust the tarball path passed to `npm install`.
 
 ## Create the pages
 

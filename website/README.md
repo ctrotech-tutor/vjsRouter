@@ -1,10 +1,10 @@
 # vjsRouter field guide website
 
-Astro 6 static site with Tailwind CSS v4 through the official Vite plugin. It consumes the maintained Markdown guides from `../docs` through Astro's filesystem content loader, so the site does not maintain a second copy of behavior contracts.
+Astro 7 static site with Tailwind CSS v4 through the official Vite plugin. It consumes the maintained Markdown guides from `../docs` through Astro's filesystem content loader, so the site does not maintain a second copy of behavior contracts.
 
-## Requirements and commands
+## Requirements and local checks
 
-- Node.js 22.23.4+ (Astro 7 requirement; the CLI itself supports Node.js 22.18+)
+- Node.js 22.23.4 or newer (Astro requirement; the vjsRouter CLI itself supports Node.js 22.18+)
 - `npm ci`
 - `npm run check`
 - `npm run build`
@@ -12,13 +12,29 @@ Astro 6 static site with Tailwind CSS v4 through the official Vite plugin. It co
 
 The local development server binds `0.0.0.0` for preview hosting. Vite's host check is intentionally open only in this documentation site's dev server; it serves static local docs and has no API secrets.
 
-## Base paths
+## Deploy to Vercel
 
-The default `DOCS_BASE=/vjsRouter` reflects a GitHub Pages project site. The config normalizes the value and applies Astro's `base`, while links are emitted from Astro's `BASE_URL`; static font URLs and the favicon are also built through Vite/Astro. For an origin-root deployment, set `DOCS_BASE=/`. Build both variants to verify all routes and assets:
+The intended production docs URL is `https://vjsrouter.vercel.app/`. Connect the repository `ctrotech-tutor/vjsRouter` to a Vercel project dedicated to this docs site; do not repurpose the existing `vjsrouter-preview` project. Configure:
+
+- **Root Directory:** `website`
+- **Framework Preset:** Astro
+- **Install Command:** `npm ci`
+- **Build Command:** `npm run build`
+- **Output Directory:** `dist`
+- **Node.js Version:** 22.x or newer (at least 22.23.4)
+- **Production Branch:** `main`
+- **Domain:** `vjsrouter.vercel.app`
+
+The Astro config defaults to `DOCS_BASE=/` and uses `https://vjsrouter.vercel.app` as the canonical site URL. Leave those defaults for the Vercel production project. If Vercel assigns a different domain, set `DOCS_SITE` to that canonical origin. `DOCS_BASE` remains available for isolated base-path tests and non-root deployments.
+
+Once the project is connected and the domain is assigned, Vercel can build Preview deployments for branches and deploy Production from `main`. Check the first deployment at `/`, `/docs/`, `/docs/getting-started/`, and a missing route before sharing the URL.
+
+## Base-path checks
+
+The verification script builds both the Vercel root path and the previously supported `/vjsRouter` project path. This ensures links, fonts, favicon, and generated Tailwind assets stay correct if a non-root host is needed:
 
 ```sh
-DOCS_BASE=/vjsRouter npm run build
-DOCS_BASE=/ npm run build
+npm run check
+npm run verify:base -- --base=/
+npm run verify:base -- --base=/vjsRouter
 ```
-
-Deploy the contents of `dist/` to a matching base path. This repository does not yet enable Pages or deploy the site.

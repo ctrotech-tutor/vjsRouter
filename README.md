@@ -6,7 +6,7 @@ An early experiment in making multi-page sites easier to organize with ordinary 
 
 ## Current development
 
-Requires Node.js 22.18 or newer and npm. See the [getting-started guide](docs/getting-started.md) for a runnable site structure, local package installation, layout and route examples, development commands, and static deployment notes. The package is currently private and unreleased; its owner-approved MIT license does not itself authorize publication. The guide explains how to install a local tarball without publishing it.
+Requires Node.js 22.18 or newer and npm. See the [getting-started guide](docs/getting-started.md) for a runnable site structure, package installation, layout and route examples, development commands, and static deployment notes. Install vjsRouter from npm once a public release is available; the guide also explains how to test an unpublished checkout from a local tarball.
 
 ```sh
 npm install

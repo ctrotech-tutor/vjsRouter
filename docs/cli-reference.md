@@ -1,40 +1,56 @@
 # CLI reference
 
-The `vjsrouter` executable runs from the current working directory. Run it at the root of the site—the directory containing `vjsrouter.config.json`, if present. Without a config file, vjsRouter uses the default `src/pages`, `public`, and `dist` directories.
+> **Release status:** `vjsrouter init` is in the `0.2.0` release candidate; it is not available in the currently published `vjsrouter@0.1.0`. After `0.2.0` is published, install it with `npx vjsrouter@0.2.0`. Until then, use the manual installation steps in [Getting started](getting-started.md#install-into-an-existing-site-manually).
+
+The `vjsrouter` executable runs from the current working directory. For a new site, start with [`vjsrouter init`](getting-started.md#start-a-new-site): it creates the starter files, adds the local dependency and familiar npm scripts, and installs dependencies unless you pass `--no-install`.
 
 ## Commands
 
 | Command | What it does | Writes production output? |
 | --- | --- | --- |
-| `vjsrouter check` | Discovers routes and assets, validates configuration, and checks page/layout documents. | No |
-| `vjsrouter dev` | Checks the project, starts the local development server, and watches page and public files. | No |
-| `vjsrouter build` | Validates and writes the static site to the configured output directory. | Yes |
-| `vjsrouter help` | Prints command usage. | No |
-| `vjsrouter --version` | Prints the installed package version. `-v` and `version` are also accepted. | No |
+| `vjsrouter init [directory]` | Create the built-in starter site. The directory defaults to the current working directory. | No |
+| `vjsrouter dev` | Check the project, start the local development server, and watch page and public files. | No |
+| `vjsrouter check` | Discover routes and assets, validate configuration, and check page/layout documents. | No |
+| `vjsrouter build` | Validate and write the static site to the configured output directory. | Yes |
+| `vjsrouter help` | Print command usage. | No |
+| `vjsrouter --version` | Print the installed package version. `-v` and `version` are also accepted. | No |
 
-There are no command-specific flags in v0.1. Use `vjsrouter --help` for the installed CLI's usage text.
+## Create a starter site
 
-## Typical project scripts
-
-Add scripts to your site's `package.json` so the workflow is easy to remember:
-
-```json
-{
-  "scripts": {
-    "check": "vjsrouter check",
-    "dev": "vjsrouter dev",
-    "build": "vjsrouter build"
-  }
-}
-```
-
-Then run:
+Run this from the parent directory where you want the new site:
 
 ```sh
-npm run check
-npm run dev
-npm run build
+npx vjsrouter@0.2.0 init my-site
 ```
+
+The starter is intentionally framework-free and generic—not a portfolio or a framework clone. It includes a welcome page, an About route, a shared HTML layout, a custom 404 page, a local logo and stylesheet, a README, npm scripts, and a `vjsrouter` development dependency. vjsRouter runs `npm install` for you, then prints the next commands. Edit the starter to make it your own.
+
+Options are deliberately small:
+
+```sh
+npx vjsrouter@0.2.0 init .                    # Initialize the current empty directory
+npx vjsrouter@0.2.0 init my-site --no-install # Write files without installing dependencies
+```
+
+The target must be new or empty; an existing `.git` directory is preserved. vjsRouter refuses to overwrite other files. With `--no-install`, run `npm install` in the generated project before using its npm scripts. If installation fails, the generated files are kept so you can retry `npm install` yourself. There is one built-in starter and no template chooser or framework options in this release.
+
+## Use vjsRouter in an existing site
+
+Install it in the site directory:
+
+```sh
+npm install --save-dev vjsrouter
+```
+
+Then run the CLI directly:
+
+```sh
+npx vjsrouter check
+npx vjsrouter dev
+npx vjsrouter build
+```
+
+You can add equivalent `check`, `dev`, and `build` entries to your existing `package.json` if you prefer `npm run check`, `npm run dev`, and `npm run build`. Those aliases are optional; vjsRouter does not require you to add them.
 
 ## Environment variables
 
@@ -55,10 +71,11 @@ Remove a variable from the current PowerShell session with `Remove-Item Env:PORT
 
 ## Exit behavior
 
-`check` and `build` exit with a non-zero status when configuration or site inputs are invalid. Human-readable errors go to stderr, while successful summaries go to stdout. The internal diagnostic codes are implementation details, not a supported machine-readable output format.
+`init`, `check`, and `build` exit with a non-zero status when arguments, target directories, configuration, or site inputs are invalid. Human-readable errors go to stderr, while help and successful summaries go to stdout. `init` never overwrites files and keeps generated files if dependency installation fails. The internal diagnostic codes are implementation details, not a supported machine-readable output format.
 
 ## See also
 
 - [Getting started](getting-started.md)
+- [Project model](project-model.md)
 - [Development server behavior](development-server.md)
 - [Troubleshooting](troubleshooting.md)

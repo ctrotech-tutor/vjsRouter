@@ -14,6 +14,7 @@ This document records how expected project/CLI/runtime failures are classified a
 | `INVALID_PORT` | CLI | Invalid `PORT` environment value, rejected before starting a watcher. |
 | `CLI_USAGE` | CLI | Unknown command or unexpected command argument. |
 | `CLI_VERSION` | CLI | Package-version metadata cannot be read or validated. |
+| `CLI_INIT` | CLI initializer | Starter template files cannot be loaded/written, the target is unsafe/non-empty, or dependency installation fails. |
 | `DEV_SERVER_START_FAILED` | Dev HTTP startup | The HTTP server cannot bind/listen; retains the Node system cause/code. |
 | `INVALID_ROUTE_PATH` | Route resolver | Malformed, cross-origin, or unsafe original request target/path. |
 | `INVALID_PROJECT_TREE` | Discovery | Missing required root page, invalid route name, symlink, unsupported entry, or unsupported page filename. |

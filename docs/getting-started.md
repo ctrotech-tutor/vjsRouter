@@ -2,26 +2,35 @@
 
 This guide builds a small multi-page site from complete HTML documents. Pages work as ordinary document navigations; vjsRouter discovers their routes, composes one optional shared layout, serves them locally, and writes static files for deployment.
 
-> **Release status:** `vjsrouter@0.1.0` is available on npm. Its original tarball contains the getting-started and design-contract guides; the six newer guides on this site will ship in a later package version. Use the local-tarball workflow below only when testing unreleased source changes.
+> **Release status:** `vjsrouter@0.1.0` is currently available on npm. The `0.2.0` release candidate adds the `init` scaffolder and six newer public guides, but has not been published. Its original tarball contains only the getting-started and design-contract guides.
+
+## Start a new site with the scaffolder
+
+After `vjsrouter@0.2.0` is published, create a ready-to-run site with one command:
+
+```sh
+npx vjsrouter@0.2.0 init my-site
+```
+
+This creates a generic starter—not a portfolio or a framework-specific project—with a home page, About route, shared layout, custom 404, local logo and stylesheet, README, npm scripts, and a local vjsRouter dependency. It installs dependencies automatically and prints the next steps. To scaffold the current empty directory, use `npx vjsrouter@0.2.0 init .`; to skip installation, add `--no-install`. The initializer refuses to overwrite an existing non-empty directory. Until `0.2.0` is published, use the manual npm workflow below with the currently published `0.1.0` or test the candidate via its local tarball.
 
 ## Requirements
 
 - Node.js 22.18 or newer
 - npm
 
-## Install from npm
+## Install into an existing site manually
 
-In your site directory, install vjsRouter as a development dependency and add the CLI commands to the site's `package.json`:
+For the currently published `vjsrouter@0.1.0` (until `0.2.0` is released), or when adding vjsRouter to an existing site, install it as a development dependency:
 
 ```sh
 mkdir field-notes
 cd field-notes
 npm init -y
-npm install --save-dev vjsrouter
-npm pkg set "scripts.dev=vjsrouter dev" "scripts.check=vjsrouter check" "scripts.build=vjsrouter build"
+npm install --save-dev vjsrouter@0.1.0
 ```
 
-The folder commands use POSIX shell syntax. In PowerShell, create the site directory with `New-Item -ItemType Directory field-notes`, then use `Set-Location field-notes`. To confirm which package version is installed, run `npm exec -- vjsrouter --version` from the site directory.
+The folder commands use POSIX shell syntax. In PowerShell, create the site directory with `New-Item -ItemType Directory field-notes`, then use `Set-Location field-notes`. To confirm the installed version, run `npm exec -- vjsrouter --version` from the site directory. No npm scripts are required; run `npx vjsrouter check`, `npx vjsrouter dev`, or `npx vjsrouter build` directly. You can add scripts later if you prefer shorter commands.
 
 ## Test unreleased source changes from a local tarball
 
@@ -33,7 +42,7 @@ mkdir -p ../vjsrouter-package
 npm pack --pack-destination ../vjsrouter-package
 ```
 
-The package directory is placed beside the clone. The generated file is currently named `vjsrouter-0.1.0.tgz`; use the filename printed by `npm pack` if the version changes. In PowerShell, create the folder with `New-Item -ItemType Directory -Force ../vjsrouter-package | Out-Null` instead of `mkdir -p`.
+The package directory is placed beside the clone. The generated file for this release candidate is `vjsrouter-0.2.0.tgz`; use the filename printed by `npm pack` if the version changes. In PowerShell, create the folder with `New-Item -ItemType Directory -Force ../vjsrouter-package | Out-Null` instead of `mkdir -p`.
 
 Create a sibling site directory, initialize it, and install the tarball (in PowerShell, use `New-Item -ItemType Directory field-notes` followed by `Set-Location field-notes`):
 
@@ -41,7 +50,7 @@ Create a sibling site directory, initialize it, and install the tarball (in Powe
 mkdir field-notes
 cd field-notes
 npm init -y
-npm install --save-dev ../vjsrouter-package/vjsrouter-0.1.0.tgz
+npm install --save-dev ../vjsrouter-package/vjsrouter-0.2.0.tgz
 ```
 
 ## Create the pages
@@ -198,9 +207,9 @@ a {
 Run these commands from the site directory:
 
 ```sh
-npm run check
-npm run dev
-npm run build
+npx vjsrouter check
+npx vjsrouter dev
+npx vjsrouter build
 ```
 
 - `check` validates the page tree, HTML documents, layout, and configuration without writing the production site.
@@ -232,7 +241,7 @@ By default, the generated site assumes it is mounted at the host root. If you pl
 
 The configured base path is normalized with a trailing slash. vjsRouter prefixes supported root-relative URLs in HTML and CSS; for example, `/about/` becomes `/manual/about/`, and `/assets/site.css` becomes `/manual/assets/site.css`. The files in `dist/` keep the same relative structure. Configure the host to mount that output tree at `/manual/`; do not copy it to the host root and expect the prefixed links to work.
 
-After adding the configuration, run `npm run check` and `npm run build` again. Configure the host to mount the output at the same prefix, then directly test the home page, one nested page, its assets, slash behavior, and an unknown URL. Static hosts differ in how they resolve directory indexes, redirects, and `404.html`; see [Deploy a site](deployment.md) for a verification checklist.
+After adding the configuration, run `npx vjsrouter check` and `npx vjsrouter build` again. Configure the host to mount the output at the same prefix, then directly test the home page, one nested page, its assets, slash behavior, and an unknown URL. Static hosts differ in how they resolve directory indexes, redirects, and `404.html`; see [Deploy a site](deployment.md) for a verification checklist.
 
 ## Where to go next
 

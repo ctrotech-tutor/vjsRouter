@@ -1,6 +1,6 @@
 {
   "name": "vjsrouter",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": false,
   "license": "MIT",
   "homepage": "https://vjsrouter.vercel.app/",
@@ -34,6 +34,7 @@
   },
   "files": [
     "lib/",
+    "templates/starter/",
     "docs/getting-started.md",
     "docs/project-model.md",
     "docs/cli-reference.md",

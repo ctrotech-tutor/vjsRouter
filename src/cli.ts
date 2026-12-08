@@ -6,18 +6,23 @@ import { buildSite, checkSite } from './build/build.ts';
 import { startDevServer } from './dev-server/server.ts';
 import { startSiteWatcher } from './dev-server/watch.ts';
 import { UserError } from './errors.ts';
+import { runInit } from './init.ts';
 
-const help = `Usage: vjsrouter <command>
+const help = `Usage: vjsrouter <command> [arguments]
 
 Commands:
-  dev      Check the project and start the local server
-  build    Write a static site to dist/
-  check    Validate routes and page composition
-  help     Show this message
+  init [directory]  Create a ready-to-run HTML starter site
+  dev               Check the project and start the local server
+  build             Write a static site to dist/
+  check             Validate routes and page composition
+  help              Show this message
 
 Options:
   -h, --help      Show this message
   -v, --version   Show the package version
+
+Create a project with:
+  npx vjsrouter@latest init my-site
 `;
 
 function cliUsageError(message: string, context: Readonly<Record<string, string>>): UserError {
@@ -103,6 +108,10 @@ async function main(): Promise<void> {
       });
     }
     console.log(`vjsrouter ${packageManifest.version}`);
+    return;
+  }
+  if (command === 'init') {
+    await runInit(extra);
     return;
   }
   if (extra.length > 0) throw cliUsageError(`Unexpected argument: ${extra[0]}.`, { argument: extra[0] ?? '' });

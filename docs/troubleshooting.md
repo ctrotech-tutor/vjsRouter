@@ -6,7 +6,7 @@ Start with the command's terminal output. `check` and `build` stop at invalid pr
 
 ### `npm install vjsrouter` says the package cannot be found
 
-The first public npm release may not yet be available. Check the package's availability on npm or follow the local-tarball instructions in [Getting started](getting-started.md#test-an-unpublished-checkout-from-a-local-tarball). A registry 404 is not fixed by changing your site's routes or configuration.
+`vjsrouter@0.1.0` is published on npm. If installation returns a registry 404, check that npm is using the public registry (`npm config get registry`) and retry against `https://registry.npmjs.org/`. For source changes newer than the published version, use the local-tarball workflow in [Getting started](getting-started.md#test-unreleased-source-changes-from-a-local-tarball).
 
 ### `vjsrouter` is not recognized
 

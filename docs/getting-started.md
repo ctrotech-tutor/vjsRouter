@@ -2,7 +2,7 @@
 
 This guide builds a small multi-page site from complete HTML documents. Pages work as ordinary document navigations; vjsRouter discovers their routes, composes one optional shared layout, serves them locally, and writes static files for deployment.
 
-> **Release status:** The first public npm release is still being finalized. Until `vjsrouter@0.1.0` appears in the npm registry, use the local-tarball workflow below. The tarball is only for local testing; it does not publish the package.
+> **Release status:** `vjsrouter@0.1.0` is available on npm. Its original tarball contains the getting-started and design-contract guides; the six newer guides on this site will ship in a later package version. Use the local-tarball workflow below only when testing unreleased source changes.
 
 ## Requirements
 
@@ -23,9 +23,9 @@ npm pkg set "scripts.dev=vjsrouter dev" "scripts.check=vjsrouter check" "scripts
 
 The folder commands use POSIX shell syntax. In PowerShell, create the site directory with `New-Item -ItemType Directory field-notes`, then use `Set-Location field-notes`. To confirm which package version is installed, run `npm exec -- vjsrouter --version` from the site directory.
 
-## Test an unpublished checkout from a local tarball
+## Test unreleased source changes from a local tarball
 
-If you are developing vjsRouter before a version is available on npm, the `prepack` lifecycle builds the CLI before packing, so a separate `npm run build:tool` step is not required. From the cloned vjsRouter repository, run:
+Use this workflow when testing source changes that have not shipped to npm. The `prepack` lifecycle builds the CLI before packing, so a separate `npm run build:tool` step is not required. From the cloned vjsRouter repository, run:
 
 ```sh
 npm ci

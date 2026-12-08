@@ -78,6 +78,9 @@ const siteOrigin = new URL(process.env.DOCS_SITE ?? 'https://vjsrouter.vercel.ap
 const basePrefix = base === '/' ? '' : base.slice(0, -1);
 for (const file of htmlFiles) {
   const html = fs.readFileSync(file, 'utf8');
+  if (!html.includes('<header class="site-header"') || !html.includes('<footer class="site-footer"')) {
+    throw new Error(`Shared site navigation or footer is missing from ${path.relative(dist, file)}.`);
+  }
   const headStart = html.indexOf('<head');
   const headEnd = html.indexOf('</head>', headStart);
   const headHtml = headStart === -1 || headEnd === -1 ? '' : html.slice(headStart, headEnd);

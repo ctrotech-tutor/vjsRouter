@@ -1,6 +1,6 @@
 # CLI reference
 
-> **Release status:** `vjsrouter init` is in the `0.2.0` release candidate; it is not available in the currently published `vjsrouter@0.1.0`. After `0.2.0` is published, install it with `npx vjsrouter@0.2.0`. Until then, use the manual installation steps in [Getting started](getting-started.md#install-into-an-existing-site-manually).
+> **Current release:** `vjsrouter@0.2.0` is published on npm and includes `init` and the built-in starter.
 
 The `vjsrouter` executable runs from the current working directory. For a new site, start with [`vjsrouter init`](getting-started.md#start-a-new-site): it creates the starter files, adds the local dependency and familiar npm scripts, and installs dependencies unless you pass `--no-install`.
 
@@ -32,7 +32,7 @@ npx vjsrouter@0.2.0 init .                    # Initialize the current empty dir
 npx vjsrouter@0.2.0 init my-site --no-install # Write files without installing dependencies
 ```
 
-The target must be new or empty; an existing `.git` directory is preserved. vjsRouter refuses to overwrite other files. With `--no-install`, run `npm install` in the generated project before using its npm scripts. If installation fails, the generated files are kept so you can retry `npm install` yourself. There is one built-in starter and no template chooser or framework options in this release.
+The target must be new or empty; an existing `.git` directory is preserved. vjsRouter refuses to overwrite other files. With `--no-install`, run `npm install` in the generated project before using its npm scripts. If installation fails, the generated files are kept so you can retry `npm install` yourself. There is one built-in starter and no template chooser or framework options in the current release.
 
 ## Use vjsRouter in an existing site
 

@@ -2,7 +2,7 @@
 
 All notable changes to vjsRouter are documented here. Keep entries user-focused; add a release date only when it has been verified.
 
-## 0.2.0 (unreleased)
+## 0.2.0
 
 - Added `vjsrouter init [directory]` with a generic, branded HTML starter, `--no-install`, safe empty-directory checks, optional dependency installation, and ready-to-run npm scripts.
 - Included the starter templates in the npm package and expanded isolated packed-consumer coverage to scaffold, check, and build a generated project.

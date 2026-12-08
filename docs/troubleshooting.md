@@ -6,11 +6,11 @@ Start with the command's terminal output. `check` and `build` stop at invalid pr
 
 ### `npm install vjsrouter` says the package cannot be found
 
-`vjsrouter@0.1.0` is published on npm. If installation returns a registry 404, check that npm is using the public registry (`npm config get registry`) and retry against `https://registry.npmjs.org/`. For source changes newer than the published version, use the local-tarball workflow in [Getting started](getting-started.md#test-unreleased-source-changes-from-a-local-tarball).
+`vjsrouter@0.2.0` is published on npm. If installation returns a registry 404, check that npm is using the public registry (`npm config get registry`) and retry against `https://registry.npmjs.org/`. For source changes newer than the published version, use the local-tarball workflow in [Getting started](getting-started.md#test-unreleased-source-changes-from-a-local-tarball).
 
 ### `vjsrouter init` is not recognized
 
-The `init` scaffolder is in the `0.2.0` release candidate and is not present in the currently published `vjsrouter@0.1.0`. Once `0.2.0` is published, install that version; until then, test the local release-candidate tarball or follow the manual setup steps in [Getting started](getting-started.md#install-into-an-existing-site-manually).
+The `init` command was added in `vjsrouter@0.2.0`; it is not available in older installations such as `0.1.0`. Update the project dependency with `npm install --save-dev vjsrouter@latest`, or use `npx vjsrouter@latest init` to create a new site.
 
 ### The initializer says the target directory is not empty
 

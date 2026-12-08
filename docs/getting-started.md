@@ -2,17 +2,17 @@
 
 This guide builds a small multi-page site from complete HTML documents. Pages work as ordinary document navigations; vjsRouter discovers their routes, composes one optional shared layout, serves them locally, and writes static files for deployment.
 
-> **Release status:** `vjsrouter@0.1.0` is currently available on npm. The `0.2.0` release candidate adds the `init` scaffolder and six newer public guides, but has not been published. Its original tarball contains only the getting-started and design-contract guides.
+> **Current release:** `vjsrouter@0.2.0` is published on npm. It includes the `init` scaffolder, starter template, and current public guide set. The older `0.1.0` tarball does not include these additions.
 
 ## Start a new site with the scaffolder
 
-After `vjsrouter@0.2.0` is published, create a ready-to-run site with one command:
+Create a ready-to-run site with one command:
 
 ```sh
-npx vjsrouter@0.2.0 init my-site
+npx vjsrouter@latest init my-site
 ```
 
-This creates a generic starter—not a portfolio or a framework-specific project—with a home page, About route, shared layout, custom 404, local logo and stylesheet, README, npm scripts, and a local vjsRouter dependency. It installs dependencies automatically and prints the next steps. To scaffold the current empty directory, use `npx vjsrouter@0.2.0 init .`; to skip installation, add `--no-install`. The initializer refuses to overwrite an existing non-empty directory. Until `0.2.0` is published, use the manual npm workflow below with the currently published `0.1.0` or test the candidate via its local tarball.
+This creates a generic starter—not a portfolio or a framework-specific project—with a home page, About route, shared layout, custom 404, local logo and stylesheet, README, npm scripts, and a local vjsRouter dependency. It installs dependencies automatically and prints the next steps. To scaffold the current empty directory, use `npx vjsrouter@latest init .`; to skip installation, add `--no-install`. The initializer refuses to overwrite an existing non-empty directory.
 
 ## Requirements
 
@@ -21,13 +21,13 @@ This creates a generic starter—not a portfolio or a framework-specific project
 
 ## Install into an existing site manually
 
-For the currently published `vjsrouter@0.1.0` (until `0.2.0` is released), or when adding vjsRouter to an existing site, install it as a development dependency:
+When adding vjsRouter to an existing site, install the current version as a development dependency:
 
 ```sh
 mkdir field-notes
 cd field-notes
 npm init -y
-npm install --save-dev vjsrouter@0.1.0
+npm install --save-dev vjsrouter
 ```
 
 The folder commands use POSIX shell syntax. In PowerShell, create the site directory with `New-Item -ItemType Directory field-notes`, then use `Set-Location field-notes`. To confirm the installed version, run `npm exec -- vjsrouter --version` from the site directory. No npm scripts are required; run `npx vjsrouter check`, `npx vjsrouter dev`, or `npx vjsrouter build` directly. You can add scripts later if you prefer shorter commands.
@@ -42,7 +42,7 @@ mkdir -p ../vjsrouter-package
 npm pack --pack-destination ../vjsrouter-package
 ```
 
-The package directory is placed beside the clone. The generated file for this release candidate is `vjsrouter-0.2.0.tgz`; use the filename printed by `npm pack` if the version changes. In PowerShell, create the folder with `New-Item -ItemType Directory -Force ../vjsrouter-package | Out-Null` instead of `mkdir -p`.
+The package directory is placed beside the clone. The current package file is `vjsrouter-0.2.0.tgz`; use the filename printed by `npm pack` if the version changes. In PowerShell, create the folder with `New-Item -ItemType Directory -Force ../vjsrouter-package | Out-Null` instead of `mkdir -p`.
 
 Create a sibling site directory, initialize it, and install the tarball (in PowerShell, use `New-Item -ItemType Directory field-notes` followed by `Set-Location field-notes`):
 

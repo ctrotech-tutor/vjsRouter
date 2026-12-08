@@ -254,4 +254,4 @@ After adding the configuration, run `npx vjsrouter check` and `npx vjsrouter bui
 - [Deploy a site](deployment.md)
 - [Troubleshooting](troubleshooting.md)
 
-The v0.1 scope is concrete pages, one optional project-wide layout, static output, and a local development server. Dynamic or catch-all routes, aliases, per-page layouts, client-side navigation, server/API features, and framework integrations are intentionally out of scope.
+The current scope is concrete pages, one optional project-wide layout, static output, and a local development server. Dynamic or catch-all routes, aliases, per-page layouts, client-side navigation, server/API features, and framework integrations are not supported.

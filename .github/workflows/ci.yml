@@ -29,7 +29,8 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: npm
       - run: npm ci
-      - run: npm test
+      - name: Run product tests with cross-platform failure summaries
+        run: node scripts/run-ci-tests.mjs
       - run: npm run check:types
       - run: npm run stress
       - run: npm run check

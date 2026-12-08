@@ -59,31 +59,168 @@ function rewriteSrcset(value: string, basePath: string): string {
   return rewritten;
 }
 
+function decodeCssEscapes(value: string): string | undefined {
+  let decoded = '';
+  for (let index = 0; index < value.length;) {
+    if (value[index] !== '\\') {
+      decoded += value[index];
+      index++;
+      continue;
+    }
+
+    if (index + 1 >= value.length) return undefined;
+    const next = value[index + 1] ?? '';
+    if (/[0-9a-f]/i.test(next)) {
+      let end = index + 1;
+      while (end < value.length && end < index + 7 && /[0-9a-f]/i.test(value[end] ?? '')) end++;
+      let codePoint = Number.parseInt(value.slice(index + 1, end), 16);
+      if (codePoint === 0 || codePoint > 0x10ffff || (codePoint >= 0xd800 && codePoint <= 0xdfff)) codePoint = 0xfffd;
+      decoded += String.fromCodePoint(codePoint);
+      index = end;
+      if (/[\t\n\f\r ]/.test(value[index] ?? '')) {
+        if (value[index] === '\r' && value[index + 1] === '\n') index += 2;
+        else index++;
+      }
+      continue;
+    }
+
+    if (/[\n\r\f]/.test(next)) return undefined;
+    decoded += next;
+    index += 2;
+  }
+  return decoded;
+}
+
+function rewriteCssUrlValue(value: string, basePath: string): string {
+  const decoded = decodeCssEscapes(value);
+  if (decoded === undefined) return value;
+  const rewritten = rewriteRootRelativeUrl(decoded, basePath);
+  return rewritten === decoded ? value : rewritten;
+}
+
+function isValidUnquotedCssUrl(value: string): boolean {
+  for (let index = 0; index < value.length;) {
+    const character = value[index] ?? '';
+    if (character === '\\') {
+      const next = value[index + 1] ?? '';
+      if (!next || /[\n\r\f]/.test(next)) return false;
+      if (/[0-9a-f]/i.test(next)) {
+        let end = index + 1;
+        while (end < value.length && end < index + 7 && /[0-9a-f]/i.test(value[end] ?? '')) end++;
+        index = end;
+        if (/[\t\n\f\r ]/.test(value[index] ?? '')) {
+          if (value[index] === '\r' && value[index + 1] === '\n') index += 2;
+          else index++;
+        }
+      } else {
+        index += 2;
+      }
+      continue;
+    }
+    if (/[\t\n\f\r '"()]/.test(character) || character.charCodeAt(0) < 0x20 || character.charCodeAt(0) === 0x7f ||
+        value.startsWith('/*', index) || value.startsWith('*/', index)) return false;
+    index++;
+  }
+  return true;
+}
+
+function stringifyCssValue(nodes: readonly CssValueNode[]): string {
+  type Work =
+    | { readonly kind: 'nodes'; readonly nodes: readonly CssValueNode[]; readonly index: number }
+    | { readonly kind: 'text'; readonly value: string };
+  const pending: Work[] = [{ kind: 'nodes', nodes, index: 0 }];
+  const output: string[] = [];
+
+  while (pending.length > 0) {
+    const work = pending.pop();
+    if (!work) continue;
+    if (work.kind === 'text') {
+      output.push(work.value);
+      continue;
+    }
+    if (work.index >= work.nodes.length) continue;
+
+    const node = work.nodes[work.index];
+    pending.push({ kind: 'nodes', nodes: work.nodes, index: work.index + 1 });
+    if (!node) continue;
+
+    if (node.type === 'word' || node.type === 'space') {
+      output.push(node.value);
+    } else if (node.type === 'string') {
+      output.push(node.quote || '', node.value, node.unclosed ? '' : node.quote || '');
+    } else if (node.type === 'comment') {
+      output.push('/*', node.value, node.unclosed ? '' : '*/');
+    } else if (node.type === 'div') {
+      output.push(node.before || '', node.value, node.after || '');
+    } else if ('nodes' in node && Array.isArray(node.nodes)) {
+      if (node.type === 'function') {
+        output.push(node.value, '(', node.before || '');
+        pending.push({
+          kind: 'text',
+          value: `${node.after || ''}${node.unclosed ? '' : ')'}`,
+        });
+      }
+      pending.push({ kind: 'nodes', nodes: node.nodes, index: 0 });
+    } else {
+      output.push(node.value);
+    }
+  }
+  return output.join('');
+}
+
+function walkCssValue(nodes: readonly CssValueNode[], callback: (node: CssValueNode) => void): void {
+  const pending: CssValueNode[] = [];
+  for (let index = nodes.length - 1; index >= 0; index--) {
+    const node = nodes[index];
+    if (node) pending.push(node);
+  }
+  while (pending.length > 0) {
+    const node = pending.pop();
+    if (!node) continue;
+    callback(node);
+    if ('nodes' in node) {
+      for (let index = node.nodes.length - 1; index >= 0; index--) {
+        const child = node.nodes[index];
+        if (child) pending.push(child);
+      }
+    }
+  }
+}
+
 function rewriteCssUrlFunction(node: CssValueNode, basePath: string): void {
-  if (node.type !== 'function' || node.value.toLowerCase() !== 'url') return;
+  if (node.type !== 'function' || decodeCssEscapes(node.value)?.toLowerCase() !== 'url') return;
 
   // The value parser treats uppercase URL() as a generic function and splits
   // unquoted slashes into delimiter nodes. Parse its contents again as url()
   // so CSS's case-insensitive function name has the same path behavior.
-  const contents = valueParser.stringify(node.nodes);
-  const normalized = valueParser(`url(${contents})`).nodes.find(
-    (candidate) => candidate.type === 'function' && candidate.value === 'url',
-  );
-  if (!normalized || normalized.type !== 'function') return;
+  const contents = stringifyCssValue(node.nodes);
+  const synthetic = `url(${contents})`;
+  const normalized = valueParser(synthetic).nodes;
+  if (normalized.length !== 1) return;
+  const urlFunction = normalized[0];
+  if (urlFunction?.type !== 'function' || urlFunction.value !== 'url' ||
+      urlFunction.sourceEndIndex !== synthetic.length || urlFunction.nodes.length !== 1) return;
 
-  const urlNode = normalized.nodes.find((child) => child.type === 'word' || child.type === 'string');
-  if (!urlNode) return;
-  const rewritten = rewriteRootRelativeUrl(urlNode.value, basePath);
+  const urlNode = urlFunction.nodes[0];
+  if (!urlNode || (urlNode.type !== 'word' && urlNode.type !== 'string')) return;
+  if (urlNode.type === 'word') {
+    if (!isValidUnquotedCssUrl(urlNode.value)) return;
+    const decoded = decodeCssEscapes(urlNode.value);
+    // Unquoted URL tokens cannot safely serialize literal parentheses, even
+    // when escaped in the source. Keep those unusual forms byte-for-byte.
+    if (decoded === undefined || /[()]/.test(decoded)) return;
+  }
+  const rewritten = rewriteCssUrlValue(urlNode.value, basePath);
   if (rewritten !== urlNode.value) {
     urlNode.value = rewritten;
-    node.nodes = normalized.nodes;
+    node.nodes = urlFunction.nodes;
   }
 }
 
 function rewriteCssValue(value: string, basePath: string): string {
   const parsed = valueParser(value);
-  parsed.walk((node) => rewriteCssUrlFunction(node, basePath));
-  return parsed.toString();
+  walkCssValue(parsed.nodes, (node) => rewriteCssUrlFunction(node, basePath));
+  return stringifyCssValue(parsed.nodes);
 }
 
 export function rewriteCssUrls(css: string, basePath: string): string {
@@ -96,14 +233,18 @@ export function rewriteCssUrls(css: string, basePath: string): string {
     stylesheet.walkAtRules((rule) => {
       if (rule.name.toLowerCase() !== 'import') return;
       const params = valueParser(rule.params);
-      params.walk((node) => rewriteCssUrlFunction(node, basePath));
+      walkCssValue(params.nodes, (node) => rewriteCssUrlFunction(node, basePath));
       const directUrl = params.nodes.find((node) => node.type === 'word' || node.type === 'string');
-      if (directUrl) directUrl.value = rewriteRootRelativeUrl(directUrl.value, basePath);
-      rule.params = params.toString();
+      if (directUrl) directUrl.value = rewriteCssUrlValue(directUrl.value, basePath);
+      rule.params = stringifyCssValue(params.nodes);
     });
     return stylesheet.toString();
   } catch (error) {
-    throw new UserError(`Could not process CSS for base path ${basePath}: ${error instanceof Error ? error.message : String(error)}.`, { cause: error });
+    throw new UserError(`Could not process CSS for base path ${basePath}: ${error instanceof Error ? error.message : String(error)}.`, {
+      cause: error,
+      code: 'CSS_PROCESSING',
+      context: { basePath },
+    });
   }
 }
 
@@ -114,21 +255,21 @@ interface TextReplacement {
 }
 
 function escapeAttributeValue(value: string, quote: string): string {
-  let escaped = value.replaceAll('&', '&amp;').replaceAll('<', '&lt;');
-  if (quote === '"') escaped = escaped.replaceAll('"', '&quot;');
-  else if (quote === "'") escaped = escaped.replaceAll("'", '&#39;');
-  else escaped = escaped.replace(/[\t\n\f\r "'`=]/g, (character) => `&#${character.charCodeAt(0)};`);
-  return escaped;
+  if (quote === '"') return value.replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+  if (quote === "'") return value.replaceAll('&', '&amp;').replaceAll("'", '&#39;');
+  return value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
+    .replaceAll(' ', '&#32;').replaceAll('=', '&#61;').replaceAll('`', '&#96;');
 }
 
 function replaceAttributeValue(source: string, start: number, end: number, value: string): TextReplacement | undefined {
   const raw = source.slice(start, end);
-  const equals = raw.indexOf('=');
-  if (equals < 0) return undefined;
-  let valueStart = equals + 1;
-  while (/\s/.test(raw[valueStart] ?? '')) valueStart++;
-  const quote = raw[valueStart] === '"' || raw[valueStart] === "'" ? raw[valueStart]! : '';
-  const contentStart = valueStart + (quote ? 1 : 0);
+  const equalsIndex = raw.indexOf('=');
+  if (equalsIndex === -1) return undefined;
+
+  let contentStart = equalsIndex + 1;
+  while (/[\t\n\f\r ]/.test(raw[contentStart] ?? '')) contentStart++;
+  const quote = raw[contentStart] === '"' || raw[contentStart] === "'" ? raw[contentStart] ?? '' : '';
+  if (quote) contentStart++;
   const contentEnd = quote ? raw.lastIndexOf(quote) : raw.length;
   if (contentEnd < contentStart) return undefined;
 
@@ -151,12 +292,20 @@ function isElement(node: DefaultTreeAdapterTypes.Node): node is DefaultTreeAdapt
 }
 
 function visit(node: DefaultTreeAdapterTypes.Node, callback: (node: DefaultTreeAdapterTypes.Node) => void): void {
-  callback(node);
-  if ('childNodes' in node) {
-    for (const child of node.childNodes) visit(child, callback);
-  }
-  if (isElement(node) && node.tagName === 'template' && 'content' in node) {
-    visit(node.content as DefaultTreeAdapterTypes.Node, callback);
+  const pending: DefaultTreeAdapterTypes.Node[] = [node];
+  while (pending.length > 0) {
+    const current = pending.pop();
+    if (!current) continue;
+    callback(current);
+    if (isElement(current) && current.tagName === 'template' && 'content' in current) {
+      pending.push(current.content as DefaultTreeAdapterTypes.Node);
+    }
+    if ('childNodes' in current) {
+      for (let index = current.childNodes.length - 1; index >= 0; index--) {
+        const child = current.childNodes[index];
+        if (child) pending.push(child);
+      }
+    }
   }
 }
 
@@ -194,10 +343,19 @@ export function rewriteHtmlUrls(source: string, basePath: string): string {
     }
   });
 
-  replacements.sort((left, right) => right.start - left.start);
-  let output = source;
+  replacements.sort((left, right) => left.start - right.start);
+  const output: string[] = [];
+  let cursor = 0;
   for (const replacement of replacements) {
-    output = `${output.slice(0, replacement.start)}${replacement.value}${output.slice(replacement.end)}`;
+    if (replacement.start < cursor || replacement.end < replacement.start || replacement.end > source.length) {
+      throw new UserError('Could not safely rewrite overlapping HTML source locations.', {
+        code: 'INVALID_HTML',
+        context: { reason: 'overlapping-source-replacements' },
+      });
+    }
+    output.push(source.slice(cursor, replacement.start), replacement.value);
+    cursor = replacement.end;
   }
-  return output;
+  output.push(source.slice(cursor));
+  return output.join('');
 }

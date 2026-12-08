@@ -1,0 +1,25 @@
+name: Feature request
+description: Propose a focused improvement to the static-first tool
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem and user need
+      description: What workflow is currently difficult or impossible?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Include a small example and how build/dev behavior should agree.
+    validations:
+      required: true
+  - type: checkboxes
+    id: scope
+    attributes:
+      label: Scope check
+      options:
+        - label: This can be addressed without an accidental public programmatic API.
+        - label: This fits static-first HTML routing and static builds.

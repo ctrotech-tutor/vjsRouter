@@ -1,0 +1,121 @@
+name: Publish npm release
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-release-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Release verification / ${{ matrix.os }} / Node.js ${{ matrix.node-version }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node-version: ['22.18.0', '24.x']
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Run product tests
+        run: npm test
+      - name: Check TypeScript types
+        run: npm run check:types
+      - name: Check the example site
+        run: npm run check
+      - name: Build the static site
+        run: npm run build
+      - name: Verify packed contents
+        run: npm pack --dry-run
+      - name: Audit production dependencies
+        run: npm audit --omit=dev
+
+  docs:
+    name: Verify documentation site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm ci
+        working-directory: website
+      - run: npm run check
+        working-directory: website
+      - run: npm run verify:base -- --base=/
+        working-directory: website
+      - run: npm run verify:base -- --base=/vjsRouter
+        working-directory: website
+      - run: npm audit
+        working-directory: website
+
+  publish:
+    name: Publish verified release to npm
+    needs: [verify, docs]
+    runs-on: ubuntu-latest
+    environment:
+      name: npm-publish
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out release source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Set up Node.js and npm registry
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.x
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - name: Use npm CLI with trusted-publishing support
+        run: npm install --global npm@12.2.3
+      - name: Verify tag, package metadata, and release gate
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git merge-base --is-ancestor "$RELEASE_SHA" origin/main
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const expectedTag = `v${pkg.version}`;
+          if (process.env.RELEASE_TAG !== expectedTag) {
+            throw new Error(`Release tag ${process.env.RELEASE_TAG} must match ${expectedTag}.`);
+          }
+          if (pkg.private !== false) throw new Error('Refusing to publish while package.json is private.');
+          if (pkg.license !== 'MIT') throw new Error('package.json must match the owner-approved MIT license decision.');
+          const licenseText = fs.readFileSync('LICENSE', 'utf8');
+          const copyrightLine = licenseText.match(/^Copyright © (\d{4}) Odejobi Abiola Samuel$/m);
+          if (!licenseText.startsWith('MIT License\n') || !copyrightLine || Number(copyrightLine[1]) > new Date().getUTCFullYear()) {
+            throw new Error('LICENSE must contain the approved MIT text and owner copyright notice.');
+          }
+          if (pkg.repository?.url !== 'https://github.com/ctrotech-tutor/vjsRouter.git') {
+            throw new Error('package.json repository URL must identify the public source repository exactly.');
+          }
+          if (pkg.publishConfig?.access !== 'public' || pkg.publishConfig?.provenance !== true) {
+            throw new Error('Public access and provenance must be explicitly enabled in publishConfig.');
+          }
+          NODE
+          npm --version
+      - name: Publish with npm trusted publishing and provenance
+        run: npm publish --access public --provenance

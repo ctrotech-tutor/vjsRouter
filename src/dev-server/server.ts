@@ -1,4 +1,7 @@
-import { readFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { open, readFile } from 'node:fs/promises';
+import { Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
 import { createServer, type Server, type ServerResponse } from 'node:http';
 import { UserError } from '../errors.ts';
@@ -12,6 +15,14 @@ import type { AssetEntry } from '../types.ts';
 
 const devClientPath = '/__vjsrouter/client.js';
 const devEventsPath = '/__vjsrouter/events';
+const maxRequestTargetBytes = 8 * 1024;
+const maxHeaderBytes = 16 * 1024;
+const headersTimeoutMs = 15_000;
+const requestTimeoutMs = 30_000;
+const keepAliveTimeoutMs = 5_000;
+const maxTcpConnections = 256;
+const maxActiveRequests = 64;
+const maxEventClients = 64;
 function devClient(version: number, basePath: string): string {
   const eventsPath = prefixBasePath(basePath, devEventsPath);
   return `const version = ${version}; const updates = new EventSource(${JSON.stringify(eventsPath)} + "?version=" + version); updates.addEventListener("update", (event) => { if (event.data !== String(version)) location.reload(); });`;
@@ -49,6 +60,32 @@ export interface DevServerOptions {
   readonly port?: number;
 }
 
+function projectAssetReadFailure(asset: AssetEntry, operation: string, cause: unknown): UserError {
+  const detail = cause instanceof Error ? cause.message : String(cause);
+  const systemCode = (cause as NodeJS.ErrnoException).code;
+  return new UserError(`Could not read public asset ${asset.source} during ${operation}: ${detail}${systemCode ? ` (${systemCode})` : ''}.`, {
+    cause,
+    code: 'PROJECT_READ_FAILED',
+    context: { source: asset.source, role: 'public-asset', operation },
+  });
+}
+
+function causeSummary(cause: unknown): string {
+  if (!(cause instanceof Error)) return String(cause);
+  const code = (cause as NodeJS.ErrnoException).code;
+  const classification = cause instanceof UserError ? cause.code : code;
+  return `${classification ? `${classification}: ` : ''}${cause.message}`;
+}
+
+function logRequestFailure(error: unknown): void {
+  if (error instanceof UserError) {
+    const cause = error.cause === undefined ? '' : ` cause=${JSON.stringify(causeSummary(error.cause))}`;
+    console.error(`[dev] ${error.code}: ${error.message} context=${JSON.stringify(error.context)}${cause}`);
+  } else {
+    console.error('[dev] Unclassified request failure:', error);
+  }
+}
+
 function send(response: ServerResponse, statusCode: number, body: string | Buffer, contentType: string, headOnly: boolean): void {
   const bytes = Buffer.isBuffer(body) ? body : Buffer.from(body, 'utf8');
   response.writeHead(statusCode, {
@@ -67,18 +104,77 @@ async function sendAsset(
   headOnly: boolean,
 ): Promise<void> {
   const assetPath = path.join(publicDirectory, asset.source);
-  let bytes = await readFile(assetPath);
   const extension = path.extname(asset.source).toLowerCase();
-  if (extension === '.css' && basePath !== '/') {
-    bytes = Buffer.from(rewriteCssUrls(bytes.toString('utf8'), basePath));
-  }
   const contentType = contentTypes[extension] ?? 'application/octet-stream';
-  response.writeHead(200, {
-    'content-type': contentType,
-    'content-length': bytes.byteLength,
-    'x-content-type-options': 'nosniff',
-  });
-  response.end(headOnly ? undefined : bytes);
+  if (extension === '.css' && basePath !== '/') {
+    let source: Buffer;
+    try {
+      source = await readFile(assetPath);
+    } catch (error) {
+      throw projectAssetReadFailure(asset, 'read-css', error);
+    }
+    const bytes = Buffer.from(rewriteCssUrls(source.toString('utf8'), basePath));
+    response.writeHead(200, {
+      'content-type': contentType,
+      'content-length': bytes.byteLength,
+      'x-content-type-options': 'nosniff',
+    });
+    response.end(headOnly ? undefined : bytes);
+    return;
+  }
+
+  let file;
+  try {
+    file = await open(assetPath, 'r');
+  } catch (error) {
+    throw projectAssetReadFailure(asset, 'open', error);
+  }
+  try {
+    let info;
+    try {
+      info = await file.stat();
+    } catch (error) {
+      throw projectAssetReadFailure(asset, 'stat-open-file', error);
+    }
+    if (!info.isFile()) {
+      throw projectAssetReadFailure(asset, 'validate-file-type', new Error(`Public asset is no longer a regular file: ${asset.source}.`));
+    }
+    response.writeHead(200, {
+      'content-type': contentType,
+      'content-length': info.size,
+      'x-content-type-options': 'nosniff',
+    });
+    if (headOnly || info.size === 0) {
+      response.end();
+      return;
+    }
+
+    let transferred = 0;
+    const lengthVerifier = new Transform({
+      transform(chunk: Buffer, _encoding, callback) {
+        transferred += chunk.length;
+        callback(null, chunk);
+      },
+      flush(callback) {
+        callback(transferred === info.size ? undefined : new Error(
+          `Public asset ${asset.source} changed size during transfer (expected ${info.size} bytes, read ${transferred}).`,
+        ));
+      },
+    });
+    try {
+      await pipeline(
+        file.createReadStream({ autoClose: false, start: 0, end: info.size - 1 }),
+        lengthVerifier,
+        response,
+      );
+    } catch {
+      // pipeline destroys the response if the client disconnects or the file changes
+      // in a way that invalidates the advertised content length.
+      if (!response.destroyed) response.destroy();
+    }
+  } finally {
+    await file.close();
+  }
 }
 
 async function handleRequest(
@@ -91,12 +187,16 @@ async function handleRequest(
 ): Promise<void> {
   const headOnly = method === 'HEAD';
   if (method !== 'GET' && !headOnly) {
-    response.writeHead(405, { allow: 'GET, HEAD' });
+    response.writeHead(405, { allow: 'GET, HEAD', connection: 'close' });
     response.end();
     return;
   }
   if (!requestTarget) {
     send(response, 400, 'Bad request', 'text/plain; charset=utf-8', headOnly);
+    return;
+  }
+  if (Buffer.byteLength(requestTarget, 'utf8') > maxRequestTargetBytes) {
+    send(response, 414, 'Request target too long', 'text/plain; charset=utf-8', headOnly);
     return;
   }
 
@@ -123,6 +223,11 @@ async function handleRequest(
   if (normalizedRequestPath.assetPathname === prefixBasePath(state.basePath, devEventsPath)) {
     if (method !== 'GET') {
       response.writeHead(405, { allow: 'GET' });
+      response.end();
+      return;
+    }
+    if (eventClients.size >= maxEventClients) {
+      response.writeHead(503, { 'retry-after': '5' });
       response.end();
       return;
     }
@@ -167,8 +272,9 @@ async function handleRequest(
     try {
       await sendAsset(manifest.publicDirectory, asset, manifest.basePath, response, headOnly);
     } catch (error) {
-      console.error(`Could not read public asset ${asset.source}:`, error);
-      send(response, 500, 'Internal server error', 'text/plain; charset=utf-8', headOnly);
+      logRequestFailure(error);
+      if (response.headersSent) response.destroy();
+      else send(response, 500, 'Internal server error', 'text/plain; charset=utf-8', headOnly);
     }
     return;
   }
@@ -199,7 +305,7 @@ async function handleRequest(
     const clientPath = prefixBasePath(manifest.basePath, devClientPath);
     send(response, 200, addDevClientScript(html, version, clientPath), 'text/html; charset=utf-8', headOnly);
   } catch (error) {
-    console.error(error);
+    logRequestFailure(error);
     const body = state.error ? invalidUpdatePage(state.version, state.basePath) : renderFailurePage(version, state.basePath);
     send(response, state.error ? 503 : 500, body, 'text/html; charset=utf-8', headOnly);
   }
@@ -213,6 +319,7 @@ export async function startDevServer(
   const port = options.port ?? 3000;
   const eventClients = new Set<ServerResponse>();
   const eventHeartbeats = new Map<ServerResponse, NodeJS.Timeout>();
+  let activeRequests = 0;
   const unsubscribe = state.subscribe(() => {
     for (const client of eventClients) {
       if (client.destroyed) continue;
@@ -223,10 +330,50 @@ export async function startDevServer(
       }
     }
   });
-  const server = createServer((request, response) => {
-    void handleRequest(state, request.method ?? 'GET', request.url, response, eventClients, eventHeartbeats);
+  const server = createServer({
+    maxHeaderSize: maxHeaderBytes,
+    headersTimeout: headersTimeoutMs,
+    requestTimeout: requestTimeoutMs,
+    keepAliveTimeout: keepAliveTimeoutMs,
+  }, (request, response) => {
+    const method = request.method ?? 'GET';
+    const contentLength = request.headers['content-length'];
+    const hasRequestBody = request.headers['transfer-encoding'] !== undefined ||
+      (contentLength !== undefined && Number(contentLength) > 0);
+    if (method !== 'GET' && method !== 'HEAD') {
+      response.writeHead(405, { allow: 'GET, HEAD', connection: 'close' });
+      response.end();
+      return;
+    }
+    if (hasRequestBody) {
+      response.writeHead(400, { connection: 'close' });
+      response.end();
+      return;
+    }
+
+    if (activeRequests >= maxActiveRequests) {
+      response.writeHead(503, { 'retry-after': '1' });
+      response.end();
+      request.resume();
+      return;
+    }
+
+    activeRequests++;
+    void handleRequest(state, request.method ?? 'GET', request.url, response, eventClients, eventHeartbeats)
+      .catch((error: unknown) => {
+        console.error('Unhandled development-server request failure:', error);
+        if (response.destroyed) return;
+        if (response.headersSent) {
+          response.destroy();
+          return;
+        }
+        send(response, 500, 'Internal server error', 'text/plain; charset=utf-8', request.method === 'HEAD');
+      })
+      .finally(() => { activeRequests--; });
   });
-  server.once('close', () => {
+  server.maxConnections = maxTcpConnections;
+
+  const closeEventStreams = (): void => {
     unsubscribe();
     for (const [client, heartbeat] of eventHeartbeats) {
       clearInterval(heartbeat);
@@ -234,7 +381,13 @@ export async function startDevServer(
     }
     eventHeartbeats.clear();
     eventClients.clear();
-  });
+  };
+  server.once('close', closeEventStreams);
+  const closeServer = server.close.bind(server);
+  server.close = ((callback?: (error?: Error) => void) => {
+    closeEventStreams();
+    return closeServer(callback);
+  }) as typeof server.close;
 
   try {
     await new Promise<void>((resolve, reject) => {
@@ -246,7 +399,13 @@ export async function startDevServer(
     });
   } catch (error) {
     unsubscribe();
-    throw error;
+    const detail = error instanceof Error ? error.message : String(error);
+    const code = (error as NodeJS.ErrnoException).code;
+    throw new UserError(`Could not start the development server at ${host}:${port}: ${detail}${code ? ` (${code})` : ''}.`, {
+      cause: error,
+      code: 'DEV_SERVER_START_FAILED',
+      context: { host, port: String(port), operation: 'listen' },
+    });
   }
   return server;
 }

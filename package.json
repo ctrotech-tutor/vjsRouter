@@ -2,6 +2,28 @@
   "name": "vjsrouter",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
+  "description": "Static-first file-based routing, local development, and builds for vanilla HTML sites.",
+  "author": "Odejobi Abiola Samuel",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ctrotech-tutor/vjsRouter.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ctrotech-tutor/vjsRouter/issues"
+  },
+  "keywords": [
+    "static site",
+    "file-based routing",
+    "vanilla html",
+    "html",
+    "static build",
+    "local development server"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "type": "module",
   "engines": {
     "node": ">=22.18.0"
@@ -11,17 +33,23 @@
   },
   "files": [
     "lib/",
-    "docs/"
+    "docs/getting-started.md",
+    "docs/design/route-contract.md",
+    "docs/design/configuration-contract.md",
+    "docs/design/base-path-contract.md"
   ],
   "scripts": {
     "build:tool": "tsc -p tsconfig.json && node scripts/make-cli-executable.mjs",
     "prepack": "npm run build:tool",
     "build": "npm run build:tool && node lib/cli.js build",
     "benchmark": "npm run build:tool && node scripts/benchmark.mjs",
+    "stress": "npm run build:tool && node scripts/stress.mjs",
+    "soak": "npm run build:tool && node scripts/soak.mjs",
     "check:types": "tsc --noEmit -p tsconfig.json",
     "check": "node src/cli.ts check",
     "dev": "node src/cli.ts dev",
-    "test": "npm run build:tool && node --test test/*.test.mjs"
+    "test": "npm run build:tool && node --test test/*.test.mjs",
+    "pack:verify": "node --test test/package-install.test.mjs"
   },
   "dependencies": {
     "parse5": "^8.1.1",

@@ -12,12 +12,21 @@ function sourcePath(segments: readonly string[], filename: string): string {
   return path.posix.join(...segments, filename);
 }
 
+function projectReadFailure(directory: string, role: 'pages-directory' | 'public-directory', error: unknown): UserError {
+  const detail = error instanceof Error ? error.message : String(error);
+  return new UserError(`Could not read ${role} ${directory}: ${detail}.`, {
+    cause: error,
+    code: 'PROJECT_READ_FAILED',
+    context: { path: directory, role },
+  });
+}
 
 function validateSegment(segment: string, parent: readonly string[]): void {
   if (!routeSegment.test(segment)) {
     const location = [...parent, segment].join('/');
     throw new UserError(
       `Invalid route directory "${location}/". Use lower-case ASCII letters and digits separated by single hyphens.`,
+      { code: 'INVALID_PROJECT_TREE', context: { path: `${location}/`, role: 'route-directory' } },
     );
   }
 }
@@ -33,9 +42,11 @@ async function scanPages(pagesDirectory: string, basePath: string): Promise<Pick
       entries = await readdir(directory, { withFileTypes: true });
     } catch (error) {
       if (segments.length === 0 && (error as NodeJS.ErrnoException).code === 'ENOENT') {
-        throw new UserError(`Pages directory not found: ${pagesDirectory}. Create ${path.join(pagesDirectory, 'index.html')} to get started.`);
+        throw new UserError(`Pages directory not found: ${pagesDirectory}. Create ${path.join(pagesDirectory, 'index.html')} to get started.`, {
+          code: 'INVALID_PROJECT_TREE', context: { path: pagesDirectory, role: 'pages-directory' },
+        });
       }
-      throw error;
+      throw projectReadFailure(directory, 'pages-directory', error);
     }
     entries.sort((left, right) => compare(left.name, right.name));
 
@@ -44,7 +55,9 @@ async function scanPages(pagesDirectory: string, basePath: string): Promise<Pick
       const absolutePath = path.join(directory, entry.name);
 
       if (entry.isSymbolicLink()) {
-        throw new UserError(`Symbolic links are not allowed in the pages directory: ${relativePath}.`);
+        throw new UserError(`Symbolic links are not allowed in the pages directory: ${relativePath}.`, {
+          code: 'INVALID_PROJECT_TREE', context: { path: relativePath, role: 'page-entry', reason: 'symlink' },
+        });
       }
 
       if (entry.isDirectory()) {
@@ -54,7 +67,9 @@ async function scanPages(pagesDirectory: string, basePath: string): Promise<Pick
       }
 
       if (!entry.isFile()) {
-        throw new UserError(`Unsupported filesystem entry in pages directory: ${relativePath}.`);
+        throw new UserError(`Unsupported filesystem entry in pages directory: ${relativePath}.`, {
+          code: 'INVALID_PROJECT_TREE', context: { path: relativePath, role: 'page-entry', reason: 'unsupported-entry' },
+        });
       }
 
       if (entry.name === 'index.html') {
@@ -75,13 +90,16 @@ async function scanPages(pagesDirectory: string, basePath: string): Promise<Pick
 
       throw new UserError(
         `Unsupported file in pages directory: ${relativePath}. Pages must be named index.html; put static assets in public/.`,
+        { code: 'INVALID_PROJECT_TREE', context: { path: relativePath, role: 'page-entry', reason: 'unsupported-file' } },
       );
     }
   }
 
   await visit(pagesDirectory, []);
   if (!routes.some((route) => route.output === 'index.html')) {
-    throw new UserError(`Missing root page: ${path.join(pagesDirectory, 'index.html')}.`);
+    throw new UserError(`Missing root page: ${path.join(pagesDirectory, 'index.html')}.`, {
+      code: 'INVALID_PROJECT_TREE', context: { path: 'index.html', role: 'root-page', pagesDirectory },
+    });
   }
 
   routes.sort((left, right) => compare(left.pathname, right.pathname));
@@ -97,7 +115,7 @@ async function scanPublic(publicDirectory: string, basePath: string): Promise<As
       entries = await readdir(directory, { withFileTypes: true });
     } catch (error) {
       if (segments.length === 0 && (error as NodeJS.ErrnoException).code === 'ENOENT') return;
-      throw error;
+      throw projectReadFailure(directory, 'public-directory', error);
     }
     entries.sort((left, right) => compare(left.name, right.name));
 
@@ -105,14 +123,18 @@ async function scanPublic(publicDirectory: string, basePath: string): Promise<As
       const relativePath = sourcePath(segments, entry.name);
       const absolutePath = path.join(directory, entry.name);
       if (entry.isSymbolicLink()) {
-        throw new UserError(`Symbolic links are not allowed in public/: ${relativePath}.`);
+        throw new UserError(`Symbolic links are not allowed in public/: ${relativePath}.`, {
+          code: 'INVALID_PROJECT_TREE', context: { path: relativePath, role: 'public-entry', reason: 'symlink' },
+        });
       }
       if (entry.isDirectory()) {
         await visit(absolutePath, [...segments, entry.name]);
         continue;
       }
       if (!entry.isFile()) {
-        throw new UserError(`Unsupported filesystem entry in public/: ${relativePath}.`);
+        throw new UserError(`Unsupported filesystem entry in public/: ${relativePath}.`, {
+          code: 'INVALID_PROJECT_TREE', context: { path: relativePath, role: 'public-entry', reason: 'unsupported-entry' },
+        });
       }
 
       const urlPath = prefixBasePath(basePath, `/${[...segments, entry.name].map(encodeURIComponent).join('/')}`);

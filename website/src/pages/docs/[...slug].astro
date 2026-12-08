@@ -19,7 +19,7 @@ const toc = headings.filter((heading) => heading.depth === 2 || heading.depth ==
 const headingTitle = current?.title ?? 'Documentation';
 const description = current?.summary ?? 'Practical guides for using vjsRouter.';
 ---
-<SiteLayout title={headingTitle} description={description} active="/docs/">
+<SiteLayout title={headingTitle} description={description} active="/docs/" showSiteChrome={false}>
   <div class="doc-layout">
     <aside class="doc-rail" aria-label="Documentation navigation">
       <a class="rail-home" href={docsHref}><Icon class="rail-back-icon" name="arrow-right" size={16} /> All guides</a>

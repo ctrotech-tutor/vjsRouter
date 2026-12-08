@@ -1,37 +1,30 @@
-# npm release setup (internal runbook)
+# npm release runbook (internal)
 
-This repository is not authorized for publication yet. `package.json` intentionally remains `private: true`; the workflow rejects a release while that guard is set. Do not publish, create a release, disable the guard, configure npm trust, or add credentials until the project owner has confirmed the decisions below.
+`vjsrouter@0.1.0` and `vjsrouter@0.2.0` are published. The npm registry reports `0.2.0` as latest, and a clean registry consumer installed it, scaffolded a site, and passed `check` and `build`. A GitHub Release `v0.2.0` and matching release-workflow run were not found during verification, so do not claim that the automated workflow published `0.2.0`. Do not create a GitHub Release for `v0.2.0` after the fact; the release workflow would attempt to publish the already-existing version.
 
-## Workflow design
+The owner has requested that the GitHub Release workflow handle future npm releases. The workflow is `.github/workflows/release.yml`. At the last setup check, no `npm-publish` GitHub Environment existed, and npm Trusted Publisher configuration could not be verified from this workspace. Configure and verify both before publishing a future version. No npm token is stored or requested here.
 
-`.github/workflows/release.yml` is triggered only when a GitHub Release is published. It reruns the full Ubuntu/macOS/Windows × Node 22.18/24 matrix, production audit, package dry run, and packed-install test before the publish job can start. The publish job additionally verifies that:
+## Workflow behavior
 
-- the release tag exactly equals `v${package.json.version}`;
-- the tagged commit is an ancestor of `main`;
-- the package is no longer private and has an SPDX license;
-- the canonical repository URL and public/provenance publish settings are present.
+The workflow runs only when a GitHub Release is published. It reruns the Ubuntu/macOS/Windows × Node 22.18/24 matrix, documentation verification, package dry run, packed-consumer install, and dependency audits before publishing. The publish job checks that the tag matches `v${package.json.version}`, the tagged commit is on `main`, and package/license metadata remains valid. It uses npm Trusted Publishing (OIDC) with provenance, not an `NPM_TOKEN`.
 
-The publish job uses a GitHub-hosted Node 24 runner and npm trusted publishing (OIDC), not an `NPM_TOKEN` secret. It uses the protected GitHub environment `npm-publish`. Pinning GitHub Actions to full commit SHAs reduces mutable-tag risk; Dependabot is configured to propose updates. npm's trusted-publishing requirements currently specify npm CLI 11.5.1+ and Node 22.14.0+, and the workflow explicitly installs npm 12.2.3 on Node 24. Trusted publishing for npm also provides provenance automatically when the repository and package are public. The workflow passes `--provenance` explicitly as a fail-closed release expectation.
+## Required one-time setup for the next release
 
-## Maintainer setup after release decisions
+1. In GitHub repository **Settings → Environments**, create the exact environment `npm-publish`. Configure release approval and branch/tag protections appropriate for the project. The workflow references this environment, but it was absent at the last check; the current workspace could not create it because GitHub returned HTTP 403 for environment administration.
+2. In the `vjsrouter` package settings on npmjs.com, add a **GitHub Actions Trusted Publisher** with these exact values:
+   - owner: `ctrotech-tutor`
+   - repository: `vjsRouter`
+   - workflow filename: `release.yml` (basename only)
+   - environment: `npm-publish`
 
-1. Confirm package identity/name, public/unscoped-vs-scoped distribution, support contact, versioning, and maintainers with publish authority. The owner approved MIT and the copyright line `Copyright © 2026 Odejobi Abiola Samuel`; the owner supplied `ctrotech` and `ctrotech tutor insights` as associated identities. Review the staged tarball before making `private` false.
-2. Review `package.json` metadata (`description`, owner-supplied `author`, `repository`, `bugs`, and `keywords`); the approved `MIT` SPDX field and `LICENSE` notice are now staged. Add any approved `homepage` only after the final support/deployment decision. Keep `repository.url` exactly `https://github.com/ctrotech-tutor/vjsRouter.git` for npm provenance.
-3. Configure the GitHub `npm-publish` environment with required reviewers (preferably at least one person other than the release initiator where team size permits), allowed deployment branches/tags restricted to release tags, and no unnecessary secrets. Do not add an npm write token; the workflow is designed for OIDC.
-4. Publish the first package version through the maintainer's npm account with 2FA after all local/CI gates and the legal/package review pass. npm's trusted-publisher configuration is attached to an existing package; this one-time bootstrap is the only manual publish. Do not automate a token-based bootstrap.
-5. On npmjs.com, configure the package's Trusted Publisher as GitHub Actions with organization/user `ctrotech-tutor`, repository `vjsRouter`, workflow filename `release.yml`, and environment name `npm-publish`. Allow direct `npm publish` only if that is the chosen workflow. npm's trusted publisher fields are case-sensitive; the filename is only the basename, not `.github/workflows/release.yml`.
-6. Verify the trust configuration with a non-production rehearsal if npm offers a suitable staging path; otherwise use a planned patch release only after a maintainer approves. Check the GitHub environment protection, tag/version gate, and OIDC configuration before publishing a stable release.
-7. For each later release: merge verified changes to `main`, update `version` and `CHANGELOG.md`, run all checks, create an annotated `vX.Y.Z` tag and GitHub Release from that main commit, review release notes/tarball contents, then publish the GitHub Release to permit the protected job to proceed. Verify npm dist-tag, package contents, provenance/audit signatures, install/test against the published version, and GitHub release attachment.
+   The npm account settings are not accessible from this workspace, so this configuration remains unverified. Do not share passwords, tokens, or 2FA codes in chat.
+3. Ensure the release workflow is enabled and its OIDC/trusted-publisher settings match. Do not fall back to a stored npm token.
 
-## GitHub repository controls to enable manually
+## Future release procedure
 
-- Require PRs and all six `Tests · <OS> · Node <version>` matrix jobs for changes to `main`; require CodeQL where available. Require at least one approving review, dismiss stale approvals, and require conversation resolution. Choose whether administrators can bypass only for emergency recovery.
-- Enable Dependabot security updates and GitHub secret scanning/push protection if available for this public repository. CodeQL and dependency review are not substitutes for secret scanning or review.
-- Protect release tags `v*` with a ruleset if the repository's plan supports it. Restrict who may create releases and approve the `npm-publish` environment.
-- Enable private vulnerability reporting or security advisories so `SECURITY.md` has a genuinely private reporting channel.
+1. Merge and verify the release changes on `main`; update `package.json` and `package-lock.json` to the new, unpublished version and finalize `CHANGELOG.md`.
+2. Confirm the package dry run contains the CLI, guides, and starter template, and verify the full CI/security matrix.
+3. Create a GitHub Release from the merged `main` commit with the exact matching `vX.Y.Z` tag. Publishing that GitHub Release triggers the release workflow, which runs its checks and publishes to npm via OIDC.
+4. After the workflow succeeds, verify the npm version, tarball contents, provenance, and a clean consumer install/build. Never separately run `npm publish` for the same version.
 
-These repository settings cannot be safely expressed or fully verified by workflow files alone. They require a maintainer with repository administration rights and review of the resulting settings page.
-
-## Decisions still required
-
-The owner-approved MIT license and personal copyright notice are staged; the package remains `private: true`. Package scope, support contact, versioning policy, and publish authority are still unconfirmed. Keep the private guard until the owner separately authorizes a release and required registry/repository setup is complete. The code does not request or store npm credentials, and no npm publication or trust relationship has been performed by this work.
+The workflow YAML cannot prove repository environment protections or npm Trusted Publisher account settings. A maintainer must verify those settings in their respective interfaces before the next release.

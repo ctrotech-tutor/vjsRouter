@@ -4,18 +4,19 @@ This document is the persistent handoff for the current vjsRouter scaffold: what
 
 ## Product status
 
-vjsRouter is a static-first tool for organizing ordinary HTML pages. The first public release, `vjsrouter@0.1.0`, is published under the owner-approved MIT license. Registry metadata confirms the `vjsrouter` executable mapping, and a clean temporary consumer installed the package and ran `vjsrouter --version` successfully. The published tarball contains the original getting-started and three design-contract guides, but not the six newer public guides or the new `init` command in the current source; neither can be added to immutable `0.1.0`. The current branch adds a generic starter initializer and includes its templates in the package allowlist. `package.json` and the lockfile now identify this candidate as `0.2.0`; the npm normalization warning did not remove the released CLI entry.
+vjsRouter is a static-first tool for organizing ordinary HTML pages. Both `vjsrouter@0.1.0` and `vjsrouter@0.2.0` are published under the owner-approved MIT license. The current npm registry reports `0.2.0` as latest and confirms the `vjsrouter` CLI mapping. The immutable `0.1.0` tarball lacks the later public guides and initializer; the published `0.2.0` tarball includes them. A clean registry consumer installed `0.2.0`, scaffolded a project, and successfully ran `check` and `build`.
 
-The docs site is live at `https://vjsrouter.vercel.app/`. The dedicated Vercel production deployment for the merged docs update reached `READY` and was promoted; its build generated all 13 pages. Automated Git deployment is disabled, so future docs changes need a manual production redeploy.
+The docs site is live at `https://vjsrouter.vercel.app/`. The last production deployment was `dpl_2vQpGtV7a9oGPZDGnFdiiugssyCe`, promoted from the `0.2.0` candidate source. This branch updates release-status copy to reflect npm publication; merge it, then manually redeploy the dedicated Vercel project because automatic Git deployment is disabled.
 
 ## Implemented behavior
 
-### Project initializer (v0.2.0 candidate; locally verified; pending review and release)
+### Project initializer (published in v0.2.0; registry consumer verified)
 
 - `vjsrouter init [directory]` scaffolds a branded but generic HTML starter with a welcome route, About page, shared layout, custom 404, local logo and stylesheet, README, `.gitignore`, npm scripts, and a project-local vjsRouter dependency.
 - It supports `--no-install`, preserves an existing `.git` directory, rejects non-empty targets instead of overwriting, and reports follow-up commands. The starter is intentionally not a portfolio or framework-specific template.
-- The initializer, starter files, and all current public guides must be included in the `0.2.0` package. The command is not available in the immutable npm `0.1.0`; do not describe it as live until `0.2.0` is published.
-- Local verification is complete: 102 product tests, type checks, check/build, packed-consumer scaffold/check/build, package dry-run, and docs-site check/build and base-path link/asset checks pass. Remaining release work: obtain branch CI/review, update the package version, manually publish the new version, and deploy the documentation changes when appropriate.
+- `vjsrouter@0.2.0` contains the initializer, generic starter, and current public guides; `0.1.0` remains immutable and does not contain these additions.
+- The package was verified from the live registry: its tarball includes `lib/init.js`, `templates/starter/`, and CLI documentation; an isolated consumer installed it, scaffolded a site, and passed `check` and `build`.
+- Remaining follow-up: update release-status copy on the live docs site and redeploy it. No GitHub Release or release-workflow run for `v0.2.0` was found; do not create a release for an already-published npm version.
 
 ### Routes and output
 
@@ -52,24 +53,22 @@ The docs site is live at `https://vjsrouter.vercel.app/`. The dedicated Vercel p
 
 ### 1. Public documentation site — expanded guide live
 
-The dedicated Vercel project `vjsrouter` serves `https://vjsrouter.vercel.app/`. Latest production deployment `dpl_3C49aVTrGkYo21awoa1vdLQkaTqr`, built from merged `main` commit `7df376555c0831298aee814ca79f0e766335ec02`, reached `READY`, was promoted, and received the production alias. Its build generated all 13 pages, including the updated release-status copy. The separate `vjsrouter-preview` project was not repurposed. Vercel confirms the deployment is ready; an independent external HTTP smoke check was not available from this environment.
+The dedicated Vercel project `vjsrouter` serves `https://vjsrouter.vercel.app/`. Latest production deployment `dpl_2vQpGtV7a9oGPZDGnFdiiugssyCe`, built from merged `main` commit `00dba5937fa493ed44ecebb6b3da8e829c81f59e`, reached `READY` and `PROMOTED`. It deployed the `0.2.0` candidate docs, which still label that version as unpublished. This branch updates those status messages to match the verified npm publication. The separate `vjsrouter-preview` project was not repurposed.
 
-Vercel's automatic Git deployment creation is disabled. Future documentation changes need a manual production deploy from the dedicated `website` project, followed by HTTP checks for `/`, `/docs/`, a guide, the sitemap, robots, and a missing URL.
+Vercel's automatic Git deployment creation is disabled. After this documentation update is merged, manually deploy from the dedicated `website` project and check `/`, `/docs/`, a guide, the sitemap, robots, and a missing URL. Local Astro and root plus `/vjsRouter` base-path verification passed.
 
-The merged docs update expands the docs index and site-wide search; adds canonical metadata, a 404 page, `robots.txt`, and a sitemap; and verifies routes, same-site links, metadata, fonts, and root plus `/vjsRouter` base paths. Local gates and hosted CI passed. PR #34 updated npm release messaging and was merged; its homepage and guide copy are now part of the latest production deployment.
+### 2. npm v0.2.0 — published; future workflow setup remains
 
-### 2. Initial npm release — published; follow-up package contents needed
+The npm registry reports `vjsrouter@0.2.0` as latest. An isolated consumer installed the published package, scaffolded a generic site, and successfully ran `check` and `build`; the tarball includes the initializer, starter assets, and current public guides. The earlier `0.1.0` release remains immutable and lacks these files.
 
-The first public release `vjsrouter@0.1.0` is now available from npm. Although the initial terminal output included an authentication prompt and a processing notice, the registry later exposed version `0.1.0`. `npm view` confirms the `vjsrouter` bin mapping; installing the published package into a clean temporary consumer and running `vjsrouter --version` succeeded. npm normalized the `bin` and repository fields; it did not remove the released CLI.
+No GitHub Release `v0.2.0` or matching release-workflow run was found during verification, so this publication does not appear to have come through `.github/workflows/release.yml`. Do not create a `v0.2.0` GitHub Release now: the workflow would attempt to publish an already-published npm version.
 
-Audit of the immutable `0.1.0` tarball found only `docs/getting-started.md` and the three design-contract guides. It does not contain the six newer public guides or the initializer. The current `0.2.0` candidate includes those guides and the starter templates; do not attempt to overwrite `0.1.0`.
-
-The release workflow triggers on a published GitHub Release and publishes to npm through Trusted Publishing after its test, docs, and security gates. Choose one release path for `0.2.0`: publish a GitHub Release tagged `v0.2.0` to let that workflow publish, or manually publish the npm package and do not publish a matching GitHub Release (otherwise the workflow will attempt to publish the same version again). The owner approved MIT with `Copyright © 2026 Odejobi Abiola Samuel`; `package.json` retains public access and provenance configuration.
+For a future version, the owner wants the GitHub Release workflow to publish via npm Trusted Publishing. The `npm-publish` GitHub environment was absent at the last check, and the npm Trusted Publisher configuration could not be verified from this workspace. Configure both before the next release. `package.json` retains public access and provenance settings; the owner-approved license is MIT with `Copyright © 2026 Odejobi Abiola Samuel`.
 
 ### 3. Onboarding
 
 - `docs/getting-started.md` covers npm installation, local-tarball testing, a complete minimal site, routes, shared layout, configuration, dev/build/check commands, and static-host notes. Its page, layout, CSS, and config examples are assembled into temporary sites and validated/built by a Node test; this and the full matrix have passed.
-- The README and getting-started guide distinguish normal npm installation from local tarball testing before a future publication.
+- The README and getting-started guide cover the published initializer and distinguish registry installation from local-tarball testing of unreleased source changes.
 
 ### 4. Route policy — decided for v0.1
 

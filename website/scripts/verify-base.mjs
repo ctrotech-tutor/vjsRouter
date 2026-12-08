@@ -85,6 +85,9 @@ for (const file of htmlFiles) {
   if (isDocumentationDetail ? (hasSiteHeader || hasSiteFooter) : (!hasSiteHeader || !hasSiteFooter)) {
     throw new Error(`Unexpected shared site header/footer on ${relativeHtml}; documentation detail pages omit both, while other pages include both.`);
   }
+  if (isDocumentationDetail && (!html.includes('class="docs-layout"') || html.includes('class="toc-rail"'))) {
+    throw new Error(`Documentation detail page ${relativeHtml} must use its dedicated layout without the right-hand contents rail.`);
+  }
   const headStart = html.indexOf('<head');
   const headEnd = html.indexOf('</head>', headStart);
   const headHtml = headStart === -1 || headEnd === -1 ? '' : html.slice(headStart, headEnd);

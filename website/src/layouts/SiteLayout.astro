@@ -9,9 +9,10 @@ interface Props {
   description: string;
   active?: string;
   noindex?: boolean;
+  showSiteChrome?: boolean;
 }
 
-const { title, description, active = '', noindex = false } = Astro.props;
+const { title, description, active = '', noindex = false, showSiteChrome = true } = Astro.props;
 const basePath = import.meta.env.BASE_URL;
 const searchIndexUrl = `${basePath}search-index.json`;
 const currentYear = new Date().getFullYear();
@@ -87,7 +88,7 @@ const schemaJson = JSON.stringify(softwareSchema).replaceAll('<', '\\u003c');
   </head>
   <body>
     <a class="skip-link" href="#main">Skip to content</a>
-    <header class="site-header">
+    {showSiteChrome && <header class="site-header">
       <div class="header-inner">
         <a class="brand" href={homeHref} aria-label="vjsRouter home">
           <img class="brand-mark" src={`${import.meta.env.BASE_URL}mark.svg`} width="40" height="40" alt="" />
@@ -104,9 +105,9 @@ const schemaJson = JSON.stringify(softwareSchema).replaceAll('<', '\\u003c');
           <Icon class="menu-icon" name="menu" size={21} /><Icon class="close-icon" name="close" size={21} />
         </button>
       </div>
-    </header>
+    </header>}
 
-    <dialog id="search-dialog" class="search-dialog" aria-labelledby="search-title">
+    {showSiteChrome && <dialog id="search-dialog" class="search-dialog" aria-labelledby="search-title">
       <div class="search-form" role="search">
         <div class="search-field-wrap">
           <Icon name="search" size={20} />
@@ -118,11 +119,11 @@ const schemaJson = JSON.stringify(softwareSchema).replaceAll('<', '\\u003c');
         <p id="search-status" class="search-status" aria-live="polite">Search routes, commands, configuration, and more.</p>
         <div id="search-results" class="search-results" aria-label="Search results"></div>
       </div>
-    </dialog>
+    </dialog>}
 
     <main id="main"><slot /></main>
 
-    <footer class="site-footer">
+    {showSiteChrome && <footer class="site-footer">
       <div class="footer-inner">
         <div class="footer-lead">
           <a class="footer-brand" href={homeHref} aria-label="vjsRouter home">
@@ -152,7 +153,7 @@ const schemaJson = JSON.stringify(softwareSchema).replaceAll('<', '\\u003c');
         </div>
         <div class="footer-bottom"><span>© {currentYear} Odejobi Abiola Samuel</span><a href="https://github.com/ctrotech-tutor/vjsRouter/blob/main/LICENSE" target="_blank" rel="noreferrer">MIT License</a><span>Plain HTML. Clean routes.</span></div>
       </div>
-    </footer>
+    </footer>}
 
     <script define:vars={{ searchIndexUrl }}>
       document.documentElement.classList.add('has-js');
@@ -232,9 +233,10 @@ const schemaJson = JSON.stringify(softwareSchema).replaceAll('<', '\\u003c');
         }
       };
       const openSearch = () => {
-        if (!dialog?.open) dialog?.showModal();
+        if (!dialog) return;
+        if (!dialog.open) dialog.showModal();
         renderResults();
-        if (!searchData) loadSearchIndex().then(() => { if (dialog?.open) renderResults(); });
+        if (!searchData) loadSearchIndex().then(() => { if (dialog.open) renderResults(); });
         input?.focus();
       };
       const closeMenu = () => {
@@ -256,21 +258,23 @@ const schemaJson = JSON.stringify(softwareSchema).replaceAll('<', '\\u003c');
         navigation?.classList.toggle('is-open', !expanded);
       });
       navigation?.querySelectorAll('a').forEach((link) => link.addEventListener('click', closeMenu));
-      document.addEventListener('keydown', (event) => {
-        if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-          event.preventDefault();
-          openSearch();
-        }
-        if (event.key === 'Escape') closeMenu();
-        if (dialog?.open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
-          const links = [...resultList.querySelectorAll('a')];
-          if (!links.length) return;
-          event.preventDefault();
-          const current = links.indexOf(document.activeElement);
-          const next = event.key === 'ArrowDown' ? (current + 1) % links.length : (current <= 0 ? links.length - 1 : current - 1);
-          links[next].focus();
-        }
-      });
+      if (dialog || menuToggle) {
+        document.addEventListener('keydown', (event) => {
+          if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+            event.preventDefault();
+            openSearch();
+          }
+          if (event.key === 'Escape') closeMenu();
+          if (dialog?.open && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+            const links = [...resultList.querySelectorAll('a')];
+            if (!links.length) return;
+            event.preventDefault();
+            const current = links.indexOf(document.activeElement);
+            const next = event.key === 'ArrowDown' ? (current + 1) % links.length : (current <= 0 ? links.length - 1 : current - 1);
+            links[next].focus();
+          }
+        });
+      }
       dialog?.addEventListener('click', (event) => {
         if (event.target === dialog) dialog.close();
       });

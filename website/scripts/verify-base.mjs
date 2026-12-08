@@ -78,8 +78,12 @@ const siteOrigin = new URL(process.env.DOCS_SITE ?? 'https://vjsrouter.vercel.ap
 const basePrefix = base === '/' ? '' : base.slice(0, -1);
 for (const file of htmlFiles) {
   const html = fs.readFileSync(file, 'utf8');
-  if (!html.includes('<header class="site-header"') || !html.includes('<footer class="site-footer"')) {
-    throw new Error(`Shared site navigation or footer is missing from ${path.relative(dist, file)}.`);
+  const relativeHtml = path.relative(dist, file).split(path.sep).join('/');
+  const isDocumentationDetail = relativeHtml.startsWith('docs/') && relativeHtml !== 'docs/index.html';
+  const hasSiteHeader = html.includes('<header class="site-header"');
+  const hasSiteFooter = html.includes('<footer class="site-footer"');
+  if (isDocumentationDetail ? (hasSiteHeader || hasSiteFooter) : (!hasSiteHeader || !hasSiteFooter)) {
+    throw new Error(`Unexpected shared site header/footer on ${relativeHtml}; documentation detail pages omit both, while other pages include both.`);
   }
   const headStart = html.indexOf('<head');
   const headEnd = html.indexOf('</head>', headStart);
@@ -87,7 +91,6 @@ for (const file of htmlFiles) {
   if ((headHtml.split('<title').length - 1) !== 1) {
     throw new Error(`Expected exactly one document <title> in ${path.relative(dist, file)}.`);
   }
-  const relativeHtml = path.relative(dist, file).split(path.sep).join('/');
   if (relativeHtml === '404.html') {
     if (!html.includes('<meta name="robots" content="noindex, follow"')) {
       throw new Error('The not-found document must not be indexed.');

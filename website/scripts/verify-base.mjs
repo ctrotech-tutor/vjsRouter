@@ -85,8 +85,11 @@ for (const file of htmlFiles) {
   if (isDocumentationDetail ? (hasSiteHeader || hasSiteFooter) : (!hasSiteHeader || !hasSiteFooter)) {
     throw new Error(`Unexpected shared site header/footer on ${relativeHtml}; documentation detail pages omit both, while other pages include both.`);
   }
-  if (isDocumentationDetail && (!html.includes('class="docs-layout"') || html.includes('class="toc-rail"'))) {
-    throw new Error(`Documentation detail page ${relativeHtml} must use its dedicated layout without the right-hand contents rail.`);
+  if (isDocumentationDetail && !html.includes('class="docs-layout"')) {
+    throw new Error(`Documentation detail page ${relativeHtml} must use the dedicated documentation layout.`);
+  }
+  if (relativeHtml === 'docs/development-server/index.html' && (!html.includes('class="toc-rail"') || !html.includes('class="toc-drawer"'))) {
+    throw new Error('The development-server guide must include the desktop contents rail and its compact-screen drawer.');
   }
   const headStart = html.indexOf('<head');
   const headEnd = html.indexOf('</head>', headStart);
@@ -137,6 +140,9 @@ if (!cssContent.includes('.grid-paper') || !cssContent.includes('.prose')) {
 }
 if (!cssContent.includes('.button-primary') || !cssContent.includes('.skip-link')) {
   throw new Error(`Primary interaction and accessibility styles are missing from generated CSS under ${base}.`);
+}
+if (!cssContent.includes('overflow-wrap:anywhere')) {
+  throw new Error(`Responsive documentation links are missing long-content wrapping styles under ${base}.`);
 }
 const fontUrls = [...cssContent.matchAll(/url\(["']?([^"')]+\.woff2(?:\?[^"')]+)?)["']?\)/g)].map((match) => match[1]);
 if (fontUrls.length === 0) throw new Error(`Expected bundled WOFF2 font assets in generated CSS under ${base}`);

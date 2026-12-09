@@ -1,6 +1,6 @@
 {
   "name": "vjsrouter",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": false,
   "license": "MIT",
   "homepage": "https://vjsrouter.vercel.app/",
@@ -41,6 +41,7 @@
     "docs/layouts-and-html.md",
     "docs/development-server.md",
     "docs/deployment.md",
+    "docs/browser-runtime.md",
     "docs/troubleshooting.md",
     "docs/design/route-contract.md",
     "docs/design/configuration-contract.md",

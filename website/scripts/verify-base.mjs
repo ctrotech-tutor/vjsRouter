@@ -30,6 +30,7 @@ const routeFiles = [
   'docs/cli-reference/index.html',
   'docs/development-server/index.html',
   'docs/deployment/index.html',
+  'docs/browser-runtime/index.html',
   'docs/troubleshooting/index.html',
 ];
 for (const relative of routeFiles) {

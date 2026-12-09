@@ -4,6 +4,7 @@ import { access, cp, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from 'no
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { brotliCompressSync, gzipSync } from 'node:zlib';
 
 const repositoryRoot = path.resolve(import.meta.dirname, '..');
 const npmCli = process.env.npm_execpath;
@@ -75,6 +76,8 @@ test('packed package installs in an isolated consumer and its CLI checks and bui
   const browserEntry = await readFile(path.join(packageSourceDirectory, 'lib/browser/runtime.js'), 'utf8');
   assert.doesNotMatch(browserEntry, /\bfrom\s+['"]node:/, 'the browser entry point must not import Node built-ins.');
   assert.doesNotMatch(browserEntry, /\bfrom\s+['"](?:parse5|postcss|postcss-value-parser)/, 'the browser entry point must not require production package dependencies.');
+  assert.ok(gzipSync(browserEntry, { level: 9 }).byteLength < 6 * 1024, 'the browser entry must remain below the provisional 6 KiB gzip budget.');
+  assert.ok(brotliCompressSync(browserEntry).byteLength < 5 * 1024, 'the browser entry must remain below the provisional 5 KiB Brotli budget.');
   assert.ok(packedPaths.has('LICENSE'), 'the tarball must include the selected license text.');
   for (const starterFile of [
     'templates/starter/gitignore',
@@ -95,6 +98,7 @@ test('packed package installs in an isolated consumer and its CLI checks and bui
     'docs/layouts-and-html.md',
     'docs/development-server.md',
     'docs/deployment.md',
+    'docs/browser-runtime.md',
     'docs/troubleshooting.md',
     'docs/design/route-contract.md',
     'docs/design/configuration-contract.md',

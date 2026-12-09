@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><title>vjsRouter Editorial Playbook & Article Plan</title>
+<style>
+body{font:11pt Arial,sans-serif;line-height:1.55;color:#18211e}h1{font-size:26pt;color:#18211e;margin-bottom:5pt}h2{font-size:17pt;color:#294b45;margin-top:26pt;border-bottom:1px solid #d7ddd0;padding-bottom:5pt}h3{font-size:12.5pt;color:#35483d;margin-top:17pt}p,li{margin:5pt 0}blockquote{border-left:4px solid #e76f51;padding:8pt 12pt;background:#f2f1e8}table{border-collapse:collapse;width:100%;font-size:10pt}th{background:#18211e;color:#f2f1e8;text-align:left}td,th{border:1px solid #c8c9bd;padding:7pt;vertical-align:top}.small{font-size:9pt;color:#69726c}.tag{color:#536338;font-weight:bold}
+</style>
+</head>
+<body>
+<p class="tag">VJSROUTER · EDITORIAL FOUNDATION</p>
+<h1>Editorial Playbook & Article Plan</h1>
+<p><b>Purpose:</b> help real developers understand what vjsRouter does, try it on a small site, and decide honestly whether it fits. This is a working plan, not polished launch copy. Video production is intentionally out of scope for this phase.</p>
+<p class="small">Prepared 6 December 2026 · Product snapshot checked against the repository and npm registry. Current published package: vjsrouter 0.2.0.</p>
+
+<h2>1. The writing bar</h2>
+<blockquote>Write like the person who made the tool is explaining it to another developer at a desk: specific, calm, and willing to say what the tool does not do.</blockquote>
+<p>The goal is not to “sound human” by adding slang or deliberate mistakes. The goal is to have something real to say, say it plainly, show the working example, and stop when the point is made. Specificity and honest limits do more than a casual tone pasted onto generic copy.</p>
+
+<h3>Before drafting: get real material</h3>
+<ul>
+<li>Run the current published package in a clean temporary folder. Record the exact Node version, commands, output, and anything that surprised you.</li>
+<li>Ask the maintainer for the real origin story before writing in first person: what problem prompted the project, what was tried first, and what trade-off was accepted. Do not fill gaps with an invented anecdote.</li>
+<li>Choose one reader and one job for each article. “Explain everything about the library” is not an article brief.</li>
+<li>Use actual files, route names, terminal output, and supported behavior from the docs/source. Re-run the examples after drafting.</li>
+<li>Collect real questions from early readers. They are better article prompts than guessed pain points.</li>
+</ul>
+
+<h3>During the draft</h3>
+<ul>
+<li>Start close to the reader’s problem: show the folder, URL, command, or decision. Avoid a grand opening about the changing web.</li>
+<li>Prefer concrete nouns and active verbs. Say “the file at <code>src/pages/about/index.html</code> becomes <code>/about/</code>” rather than “unlock a seamless routing experience.”</li>
+<li>Explain the mechanism, not just the benefit. vjsRouter discovers complete HTML documents, serves them locally, and writes static output. The production site does not need a browser-side router or Node runtime.</li>
+<li>Use first person only for things the author actually did, noticed, or decided. Mark missing personal details as questions for the author instead of inventing them.</li>
+<li>Let sentence lengths vary naturally. Use contractions when they fit. A short sentence is fine. A longer one is fine when it carries a complete thought.</li>
+<li>Include the relevant trade-off. vjsRouter is for static-first, file-based sites; it is not a drop-in answer for every app or a full framework.</li>
+<li>Give readers a useful next step, not a sales crescendo. Usually that is a runnable command or a specific guide.</li>
+</ul>
+
+<h3>After the draft: the human edit</h3>
+<ul>
+<li>Read it aloud. Rewrite any line you would not naturally say to a developer.</li>
+<li>Cut sentences that could be pasted unchanged into an article for any other tool.</li>
+<li>Delete repeated claims, throat-clearing, fake suspense, and “in conclusion” summaries that add nothing.</li>
+<li>Check every technical claim against the current source/docs and every command in a clean project.</li>
+<li>Check that the introduction pays off quickly, headings tell the reader what is actually in the section, and examples are complete enough to reproduce.</li>
+<li>Ask one person unfamiliar with the feature to follow the tutorial. Fix the place where they pause, not just the sentence that sounds awkward.</li>
+</ul>
+
+<h3>Patterns to avoid</h3>
+<ul>
+<li>Stock openings: “In today’s fast-paced digital landscape,” “Building a website has never been easier,” or “Have you ever wondered…?”</li>
+<li>Empty contrast formulas: “It’s not just X; it’s Y,” “Say goodbye to…” and “Welcome to the future of…”</li>
+<li>Unverifiable proof: “developers love it,” “blazing fast,” “zero configuration,” “production-ready for everyone,” download counts, testimonials, or benchmark claims that have not been measured and sourced.</li>
+<li>Over-produced structure: a parade of identical three-item lists, a one-sentence paragraph after every sentence, generic “Key takeaways,” or a conclusion that restates every heading.</li>
+<li>AI-shaped filler: “seamless,” “robust,” “powerful,” “game-changing,” “unlock,” “leverage,” “delve,” and “in the ever-evolving…” when a plain word would be more exact.</li>
+<li>Polished fiction: invented founder scenes, fabricated user quotes, fake failures, or made-up numbers used to make a post feel personal.</li>
+</ul>
+
+<h2>2. Product facts the articles may rely on</h2>
+<ul>
+<li>The current npm release is <b>vjsrouter@0.2.0</b>; the registry reports it as the latest tag at the time of this plan.</li>
+<li>Requires Node.js 22.18 or newer and npm.</li>
+<li>Start a new site with <code>npx vjsrouter@latest init my-site</code>. The starter is generic HTML, not a framework or portfolio template.</li>
+<li>Pages are complete HTML documents. A route folder containing <code>index.html</code> maps to its clean directory URL.</li>
+<li>The tool provides route discovery, validation, a local development server, optional shared document composition, and a static build.</li>
+<li>Production output is static files; production does not require the vjsRouter server or a Node.js runtime.</li>
+<li>It is not a client-side single-page router and does not currently provide dynamic route parameters, server rendering, API endpoints, authentication, or a plugin system. Verify the current route/configuration contract before publishing detailed limits.</li>
+</ul>
+<p><b>Fact rule:</b> if a statement is not supported by the current README, public docs, source, or a reproducible test, either verify it or leave it out. Do not invent a competitor comparison, performance result, compatibility guarantee, customer story, or adoption statistic.</p>
+
+<h2>3. Article series: publish in this order</h2>
+<table>
+<thead><tr><th># / timing</th><th>Working title & reader</th><th>Angle and outline</th><th>Proof, CTA, and distribution</th></tr></thead>
+<tbody>
+<tr><td><b>1 · launch week</b><br>Core tutorial</td><td><b>Build a small multi-page site from ordinary HTML files</b><br>Reader: a developer comfortable editing HTML who wants clean URLs without adopting a framework.</td><td>Open with the exact project tree and the outcome. Scaffold a project; inspect the generated files; add one route; run the dev server; run check/build; inspect the output. Explain what each step changes. Use the supplied phone-development origin in a short, factual section, then keep the hands-on tutorial central.</td><td>Proof: fresh install on the supported Node version and a tested command transcript. CTA: try the scaffold and follow the getting-started guide. Distribution: website tutorial, Dev.to mirror only if canonical links are set, short social excerpt.</td></tr>
+<tr><td><b>2 · week 2</b><br>Architecture</td><td><b>What “static-first” means in vjsRouter</b><br>Reader: someone unsure whether they need a browser router or a server.</td><td>Trace one source file through discovery, local serving, and generated output. Explain normal browser navigation and the production runtime boundary. Then cover what the tool intentionally does not solve.</td><td>Proof: show the actual generated files and their URLs. CTA: compare the project model and route contract. Distribution: technical article, GitHub Discussions, a short diagram excerpt.</td></tr>
+<tr><td><b>3 · week 3</b><br>Deployment</td><td><b>Deploy a plain-HTML site under a subpath</b><br>Reader: a developer using project pages or a site hosted below a domain root.</td><td>Explain the root-path versus subpath problem with a concrete example. Configure the base path, build, inspect links/assets, and test the deployed route. Include a troubleshooting section for broken assets.</td><td>Proof: test the exact hosting target before naming it. CTA: use the base-path contract and deployment guide. Distribution: SEO-friendly tutorial, community answer when someone asks about this exact problem.</td></tr>
+<tr><td><b>4 · week 4</b><br>Opinion with nuance</td><td><b>Does a small HTML site need client-side routing?</b><br>Reader: a developer deciding between ordinary pages, a static-site tool, and an SPA.</td><td>Set out the decision honestly: content/site size, navigation behavior, hosting, runtime needs, and team familiarity. Show where vjsRouter fits and where it does not. Avoid claiming one approach is universally better.</td><td>Proof: real examples of the supported workflow; no invented speed or bundle comparisons. CTA: choose the project shape that matches the need. Distribution: personal blog and discussion-led social post.</td></tr>
+<tr><td><b>5 · week 5</b><br>Reusable pattern</td><td><b>Sharing one layout across complete HTML pages</b><br>Reader: someone repeating headers/footers across a small static site.</td><td>Show the layout slots, one page before/after composition, what is copied at build time, and the boundaries of the feature. Call out constraints in the docs.</td><td>Proof: test layout composition and generated page source. CTA: layouts-and-HTML guide. Distribution: tutorial, link from README/docs if it answers a common question.</td></tr>
+<tr><td><b>6 · follow-up</b><br>Founder note</td><td><b>Why I rebuilt vjsRouter: routes without leaving the HTML workflow</b><br>Reader: developers learning on phones, plus people curious about the project’s origin.</td><td>The maintainer supplied a specific origin: building on a Gionee F205; WebCode’s preview for plain HTML/CSS/JS; trying React with Termux; the friction of editor, terminals, browser and phone memory; an early JS prototype, npm publication, then unpublishing/archive; and the decision to rebuild in TypeScript after LASUATOS brought questions from learners without PCs. A first-person draft is ready. Review the chronology and wording; don’t turn it into a React takedown or overclaim Android support.</td><td>Proof: the supplied account and repository history for public version details. CTA: try the starter and share one concrete friction point. Distribution: personal blog and personal social accounts. State that Android/Termux compatibility is not promised unless tested.</td></tr>
+</tbody>
+</table>
+
+<h2>4. Article one: detailed brief</h2>
+<p><b>Working title:</b> Build a small multi-page site from ordinary HTML files</p>
+<p><b>Promise:</b> by the end, the reader can scaffold, add one clean route, run locally, and inspect the static build. This is a useful walkthrough, not a “why our tool is amazing” essay.</p>
+<ol>
+<li><b>Show the result first.</b> A small project tree and the URLs it produces.</li>
+<li><b>Prerequisites.</b> Node.js 22.18+ and npm; give the command to check the installed Node version.</li>
+<li><b>Scaffold.</b> <code>npx vjsrouter@latest init my-site</code>; explain what it creates and that it is a generic starter.</li>
+<li><b>Run it.</b> Start the generated dev script, open the printed URL, edit one page, observe the refresh.</li>
+<li><b>Add a page.</b> Create a route folder and complete <code>index.html</code>; explain the path-to-URL mapping.</li>
+<li><b>Build.</b> Run the actual build command, show the relevant <code>dist/</code> files, and state that production can serve static files.</li>
+<li><b>One honest limit.</b> Explain that this is not a client-side SPA router and list only relevant constraints.</li>
+<li><b>Next step.</b> Link the deployment guide and ask readers to report the step that was unclear.</li>
+</ol>
+<p><b>Before drafting, capture:</b> exact terminal output, generated starter tree, a screenshot of the served page, and any confusing step found by a fresh reader. Do not add a founder anecdote unless Abiola supplies a real one.</p>
+
+<h2>5. Cadence and editorial workflow</h2>
+<ol>
+<li>Choose one reader question and write a one-sentence brief.</li>
+<li>Check whether an article already answers it in the public docs.</li>
+<li>Reproduce the technical steps and gather screenshots/output before prose.</li>
+<li>Draft the useful middle first. Add the opening only after the article has a real point.</li>
+<li>Run the accuracy checklist and ask one human reader to follow it.</li>
+<li>Publish on the site first. Cross-post with a canonical link rather than splitting search value.</li>
+<li>Share one excerpt and one useful diagram, then reply to real questions. Do not queue repetitive promo posts.</li>
+<li>After two weeks, record what readers asked and update the guide/article where it helps.</li>
+</ol>
+<p><b>Recommended pace:</b> one substantial article every 1–2 weeks. A reliable, tested article is more useful than a daily content quota.</p>
+
+<h2>6. Final pre-publication checklist</h2>
+<ul>
+<li>Can a specific reader tell in the first few paragraphs whether this is for them?</li>
+<li>Does the article teach one thing instead of touring every feature?</li>
+<li>Are commands, versions, route behavior, output, links, and limitations verified against v0.2.0/current source?</li>
+<li>Are personal claims truly the author’s experience? Are all quotes and metrics real and permissioned?</li>
+<li>Are there concrete examples where abstract explanation would be vague?</li>
+<li>Have filler, hype, generic AI phrases, redundant transitions, and empty conclusions been cut?</li>
+<li>Does the CTA help the reader do the next useful thing?</li>
+<li>Would Abiola be comfortable saying every sentence aloud and standing behind it six months later?</li>
+</ul>
+</body>
+</html>

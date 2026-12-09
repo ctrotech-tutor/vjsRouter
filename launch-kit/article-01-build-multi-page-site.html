@@ -1,0 +1,128 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Build a small multi-page site from ordinary HTML files</title><style>body{font:11pt/1.65 Arial,sans-serif;color:#18211e;max-width:760px;margin:38px auto;padding:0 32px}h1{font-size:27pt;line-height:1.15;letter-spacing:-.5pt;margin-bottom:10pt}h2{font-size:17pt;color:#294b45;margin-top:28pt;border-bottom:1px solid #d8d9ce;padding-bottom:5pt}p,li{margin:7pt 0}pre{white-space:pre-wrap;background:#18211e;color:#f2f1e8;padding:14pt;border-radius:8pt;font:9pt/1.5 Consolas,monospace}code{font:9.5pt Consolas,monospace;background:#f2f1e8;padding:1pt 3pt}pre code{background:transparent;padding:0}a{color:#294b45}</style></head><body><h1>Build a small multi-page site from ordinary HTML files</h1>
+<p><strong>Deck:</strong> vjsRouter gives a folder of complete HTML pages clean URLs, a local development server, and a static build. Here’s a small site, from the first command to the generated files.</p>
+<p><strong>Status:</strong> draft for technical and author review. Commands below were checked against the published <code>vjsrouter@0.2.0</code> package on Node.js 22.22.3 and npm 10.9.8. Last checked: 6 December 2026.</p>
+<hr />
+<p>A page is still a page. You write a complete HTML document, save it in a route-shaped folder, and link to it with an ordinary <code>&lt;a&gt;</code> element. vjsRouter discovers the pages, serves them while you work, and creates static files for deployment.</p>
+<p>There’s no browser-side router deciding what to display after a click. The browser follows the link and requests the next document, as it normally does. If that’s the kind of site you want to make, the workflow is intentionally small.</p>
+<p>I started looking for this kind of workflow while building websites on my phone. At first I was writing regular HTML, CSS, and JavaScript in WebCode and using its preview button. The trouble came when a site needed several pages: I was copying the same layout between files, or writing routing myself, and keeping everything consistent became tedious.</p>
+<p>I tried React from Termux because I was curious about frameworks, and I liked React. But on my Gionee F205, the work meant moving between an editor, Termux for installing packages and keeping the dev server running, and a browser for the preview. I also ended up using SPCK for the editing features I wanted. The phone could run parts of that setup, but keeping several apps open used memory and made quick experiments harder. That was a constraint of my setup, not a verdict on React.</p>
+<p>So I tried to bring some of the structure I liked to ordinary HTML: pages organized as files, routes that followed that structure, and a shared layout. The first version was a small tool I could reuse in my own projects. I later set it aside, then rebuilt vjsRouter in TypeScript when I realized other people starting on phones might run into similar friction. That’s the reason for this workflow. It isn’t a promise that the current package runs on every phone, or that it replaces React when a project needs a framework.</p>
+<p>In this guide, we’ll scaffold a starter, add a <code>/notes/</code> page, check the project, and build it. The result is a handful of HTML and asset files, not a running production application.</p>
+<h2>What you need</h2>
+<ul>
+<li>Node.js 22.18 or newer</li>
+<li>npm</li>
+<li>A terminal</li>
+</ul>
+<p>Check your Node version with:</p>
+<pre><code class="language-sh">node --version
+</code></pre>
+<p>If you’re on an older Node version, update it before continuing. The current published package declares Node.js 22.18.0 as its minimum.</p>
+<h2>1. Create the site</h2>
+<p>From the directory where you keep projects, run:</p>
+<pre><code class="language-sh">npx vjsrouter@latest init my-site
+</code></pre>
+<p>The <code>init</code> command creates <code>my-site</code>, writes a generic starter, and installs its dependencies. It also prints the next commands to run. The starter isn’t a portfolio template or a framework project; it gives you a home page and About page that you can change.</p>
+<p>Move into the new site:</p>
+<pre><code class="language-sh">cd my-site
+</code></pre>
+<p>The generated project looks like this (the lockfile appears when npm installs the dependencies):</p>
+<pre><code class="language-text">my-site/
+├── package.json
+├── package-lock.json
+├── README.md
+├── public/
+│   └── assets/
+│       ├── logo.svg
+│       └── site.css
+└── src/
+    └── pages/
+        ├── 404.html
+        ├── _layout.html
+        ├── index.html
+        └── about/
+            └── index.html
+</code></pre>
+<p>The names have jobs, but there’s not much ceremony. <code>src/pages/</code> holds the page documents. <code>public/</code> holds files that should be copied into the built site. <code>_layout.html</code> is the optional shared shell, and <code>404.html</code> is a custom not-found page. The starter also includes <code>check</code>, <code>dev</code>, and <code>build</code> npm scripts.</p>
+<h2>2. Run it locally</h2>
+<p>Start the local server:</p>
+<pre><code class="language-sh">npm run dev
+</code></pre>
+<p>vjsRouter prints the local address and watches the page and public directories. Open the printed URL in a browser; you should see the starter’s home page. Change its text in <code>src/pages/index.html</code>, save, and the development browser reloads after the valid edit is picked up.</p>
+<p>The server is a development convenience. It checks the project and gives you a quick way to see edits; it isn’t what you deploy. Leave it running while you work, and use another terminal for the next steps. You can stop it with Ctrl+C when you’re ready.</p>
+<h2>3. Add a page by adding a file</h2>
+<p>Create a directory for the new route and a file named <code>index.html</code> inside it:</p>
+<pre><code class="language-sh">mkdir -p src/pages/notes
+</code></pre>
+<p>In PowerShell, the equivalent is:</p>
+<pre><code class="language-powershell">New-Item -ItemType Directory -Force src/pages/notes
+</code></pre>
+<p>Now create <code>src/pages/notes/index.html</code>:</p>
+<pre><code class="language-html">&lt;!doctype html&gt;
+&lt;html lang=&quot;en&quot;&gt;
+&lt;head&gt;
+  &lt;title&gt;Notes | My Site&lt;/title&gt;
+  &lt;meta name=&quot;description&quot; content=&quot;Notes from the field.&quot;&gt;
+&lt;/head&gt;
+&lt;body&gt;
+  &lt;section class=&quot;container&quot;&gt;
+    &lt;p class=&quot;eyebrow&quot;&gt;A new route&lt;/p&gt;
+    &lt;h1&gt;Notes from the field&lt;/h1&gt;
+    &lt;p&gt;This page lives at &lt;code&gt;src/pages/notes/index.html&lt;/code&gt;.&lt;/p&gt;
+    &lt;p&gt;&lt;a href=&quot;/&quot;&gt;Back home&lt;/a&gt;&lt;/p&gt;
+  &lt;/section&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+</code></pre>
+<p>This is a complete HTML document, including its own <code>&lt;html&gt;</code>, <code>&lt;head&gt;</code>, and <code>&lt;body&gt;</code>. The starter’s shared layout composes the page with its site shell using the vjsRouter comment slots already present in <code>_layout.html</code>. You don’t put a partial fragment in place of the whole document.</p>
+<p>The file path determines the route:</p>
+<pre><code class="language-text">src/pages/notes/index.html  →  /notes/
+</code></pre>
+<p>Likewise, <code>src/pages/about/index.html</code> maps to <code>/about/</code>, while <code>src/pages/index.html</code> maps to <code>/</code>. Route pages use the filename <code>index.html</code>; route folder names follow the documented lowercase letters-and-digits convention, with single hyphens between words.</p>
+<p>If you want the new page in the site navigation, edit <code>src/pages/_layout.html</code> and add a normal link alongside the existing Home and About links:</p>
+<pre><code class="language-html">&lt;nav class=&quot;site-nav&quot; aria-label=&quot;Main navigation&quot;&gt;
+  &lt;a href=&quot;/&quot;&gt;Home&lt;/a&gt;
+  &lt;a href=&quot;/about/&quot;&gt;About&lt;/a&gt;
+  &lt;a href=&quot;/notes/&quot;&gt;Notes&lt;/a&gt;
+&lt;/nav&gt;
+</code></pre>
+<p>The navigation is just HTML. Clicking “Notes” requests <code>/notes/</code>; no JavaScript route table or client-side navigation setup is needed.</p>
+<h2>4. Check the pages, then build</h2>
+<p>Stop the dev server if it’s still running. In the site directory, run:</p>
+<pre><code class="language-sh">npm run check
+npm run build
+</code></pre>
+<p><code>check</code> validates the routes and page documents without writing the production site. <code>build</code> validates and writes the generated files to <code>dist/</code> by default. If either command finds an invalid page or configuration, it exits with an error and prints a message to help locate the problem.</p>
+<p>With the new page in place, the build has this shape:</p>
+<pre><code class="language-text">dist/
+├── 404.html
+├── index.html
+├── about/
+│   └── index.html
+├── notes/
+│   └── index.html
+└── assets/
+    ├── logo.svg
+    └── site.css
+</code></pre>
+<p>The mapping survives the build: <code>dist/notes/index.html</code> is served at <code>/notes/</code> by a static host that supports directory index files. Public assets are copied into <code>dist/</code> at their corresponding paths. In the clean-package smoke test for this draft, adding the Notes route changed the check summary to three routes and two public files; the build included <code>dist/notes/index.html</code>, and the local development server returned HTTP 200 for <code>/notes/</code>.</p>
+<p>That’s the hand-off point. Deploy the contents of <code>dist/</code> to a static host configured to serve directory indexes. The production site does not need the vjsRouter server or a Node.js runtime. Host behavior still matters: test a direct request to a nested URL, its assets, trailing-slash handling, and an unknown URL after deployment. Static hosts differ in how they resolve these.</p>
+<h2>What this approach covers, and what it doesn’t</h2>
+<p>This setup is useful when you want a small multi-page site, prefer writing complete HTML documents, and want the source folders to correspond plainly to the URLs. The built files are ordinary static output, and links use normal browser navigation.</p>
+<p>It isn’t an SPA router, and it won’t turn an application that needs dynamic route parameters, server-side rendering, API endpoints, or authentication into that kind of system. The current release also has defined limits around route aliases, catch-all routes, and nested or per-page layouts. If you need those behaviors, check the current route documentation before choosing the tool; they’re not hidden switches in this starter.</p>
+<p>That’s a useful constraint, not a universal recommendation. If your site needs a framework or server features, use a tool designed for that. If complete HTML pages and a static deployment fit, you can start with the files you already know how to read.</p>
+<h2>Try it, then make it yours</h2>
+<p>The shortest path is:</p>
+<pre><code class="language-sh">npx vjsrouter@latest init my-site
+cd my-site
+npm run dev
+</code></pre>
+<p>Then add a route, run <code>npm run check</code> and <code>npm run build</code>, and inspect <code>dist/</code>. For exact route, layout, and deployment behavior, see the <a href="https://vjsrouter.vercel.app/docs/getting-started/">getting-started guide</a> and <a href="https://vjsrouter.vercel.app/docs/deployment/">deployment guide</a>. If you try the workflow, I’d like to know which step needed more explanation, or what you expected the tool to do that it doesn’t yet.</p>
+<hr />
+<h2>Editorial / maintainer review before publication</h2>
+<ul>
+<li>The opening now uses the maintainer’s supplied phone-development story. Review it for voice and factual nuance; no additional personal scenes have been invented.</li>
+<li>Confirm the article’s eventual canonical URL and image/social preview in the project website before sharing it elsewhere.</li>
+<li>Re-run the commands against the npm version that is current on publication day. This draft was checked against v0.2.0 on 6 December 2026.</li>
+<li>Consider adding a real screenshot of the running starter after the maintainer chooses a final project name and page copy; the diagram graphic in the launch kit can accompany the article meanwhile.</li>
+</ul></body></html>

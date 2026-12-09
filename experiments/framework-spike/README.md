@@ -29,7 +29,7 @@ On the Arena sandbox (Node 22.22.3), five alternating local builds per renderer 
 
 The generated HTML files total about 2.9 KiB. These tiny synthetic numbers are not scale claims or comparisons against Astro, Next, or Vite; they only show the pipeline is not obviously slow at this fixture size. `npm audit` reported zero vulnerabilities at the time of the spike.
 
-The CSS-link-before-body test validates the emitted document contract but does not prove browser paint timing. A real-browser test now lives at `e2e/no-fouc.test.mjs`: it disables JavaScript and checks authored styles on direct routes, then delays CSS and asserts that first contentful paint does not precede stylesheet completion. The dedicated workflow installs Chromium and its system dependencies on Node 22.18 and 24. I attempted a local bundled Chromium run, but this sandbox lacks `libnspr4.so`; the browser test has not yet run locally. Treat its CI result as the next gate. Local static-server smoke tests returned 200 for the four generated routes and CSS asset.
+The browser test at `e2e/no-fouc.test.mjs` disables JavaScript and checks authored styles on direct routes, then delays CSS and asserts that first contentful paint does not precede stylesheet completion. It passed in the dedicated GitHub Actions workflow on Node 22.18 and 24 using Playwright 1.65.2 / Chromium 159.0.8154.6. I attempted a local bundled Chromium run, but this sandbox lacks `libnspr4.so`; the browser evidence comes from CI. This verifies the static fixture's initial-document CSS behavior, not future client-side navigation or hydration. Local static-server smoke tests returned 200 for the four generated routes and CSS asset.
 
 ## Deliberate limits
 

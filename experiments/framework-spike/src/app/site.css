@@ -1,0 +1,28 @@
+@layer reset, base, components;
+
+@layer reset {
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; }
+}
+
+@layer base {
+  :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: #17201b; background: #f3f2e9; }
+  body { min-width: 320px; min-height: 100vh; }
+  a { color: #176b54; text-underline-offset: 0.2em; }
+  main { max-width: 68ch; padding: clamp(2rem, 8vw, 6rem) 1.5rem; }
+  h1 { max-width: 13ch; margin: 0.2em 0; font-size: clamp(2.5rem, 8vw, 5.5rem); line-height: 0.98; letter-spacing: -0.065em; }
+  p { color: #526058; line-height: 1.75; }
+}
+
+@layer components {
+  .site-shell { width: min(100% - 2rem, 1100px); margin: 0 auto; }
+  .eyebrow { color: #a94831; font: 600 0.72rem/1.3 ui-monospace, monospace; letter-spacing: 0.11em; text-transform: uppercase; }
+  nav { display: flex; flex-wrap: wrap; gap: 1.25rem; margin-top: 2rem; }
+  .docs-frame { display: grid; grid-template-columns: 13rem minmax(0, 1fr); min-height: 100vh; }
+  .docs-frame aside { display: flex; flex-direction: column; gap: 1rem; border-right: 1px solid #d5d8cc; padding: 2rem 1rem; }
+  .docs-content main { padding-top: 4rem; }
+  @media (max-width: 650px) {
+    .docs-frame { grid-template-columns: 1fr; }
+    .docs-frame aside { flex-direction: row; border-right: 0; border-bottom: 1px solid #d5d8cc; padding-inline: 0; }
+  }
+}

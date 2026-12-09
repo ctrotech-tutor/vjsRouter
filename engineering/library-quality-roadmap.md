@@ -21,7 +21,7 @@ A mature implementation should meet all of these standards:
 7. **Bounded resources.** Large sites, assets, malformed input, slow clients, and event bursts do not cause uncontrolled CPU, memory, file-descriptor, or timer growth.
 8. **Evidence before optimization.** Optimize a measured bottleneck with a before/after workload. Do not make performance claims from a single synthetic run.
 9. **Small public contract.** Keep implementation modules internal unless a stable programmatic API is deliberately designed. Avoid compatibility burden from accidental exports.
-10. **No scope drift.** Dynamic routes, client-side navigation, server rendering, plugins, and framework integration remain out of scope until there is a concrete product requirement and a static-generation story.
+10. **Controlled scope expansion.** The current HTML CLI remains a supported workflow. Dynamic routes, application modules, client hydration, and server rendering are now explored as a staged framework evolution in [`framework-evolution-plan.md`](framework-evolution-plan.md); they are not authorization for ad hoc feature growth. New capabilities require the plan's architecture, static-generation, safety, and release gates.
 
 ## Starting point
 

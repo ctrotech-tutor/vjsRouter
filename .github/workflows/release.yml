@@ -3,12 +3,18 @@ name: Publish npm release
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Published GitHub release tag to verify and publish
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: npm-release-${{ github.event.release.tag_name }}
+  group: npm-release-${{ github.event.release.tag_name || inputs.release_tag }}
   cancel-in-progress: false
 
 jobs:
@@ -121,11 +127,22 @@ jobs:
       - name: Verify tag, package metadata, and release gate
         shell: bash
         env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name || inputs.release_tag }}
           RELEASE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+              echo "Manual publication retries must run from main."
+              exit 1
+            fi
+            gh release view "$RELEASE_TAG" --json isDraft --jq 'if .isDraft then error("release is still a draft") else .isDraft end' >/dev/null
+          fi
           git fetch origin main
+          git fetch origin "+refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
+          git merge-base --is-ancestor "refs/tags/$RELEASE_TAG" origin/main
           git merge-base --is-ancestor "$RELEASE_SHA" origin/main
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
@@ -141,7 +158,8 @@ jobs:
           if (!licenseText.startsWith('MIT License\n') || !copyrightLine || Number(copyrightLine[1]) > new Date().getUTCFullYear()) {
             throw new Error('LICENSE must contain the approved MIT text and owner copyright notice.');
           }
-          if (pkg.repository?.url !== 'https://github.com/ctrotech-tutor/vjsRouter.git') {
+          const repositoryUrl = pkg.repository?.url?.startsWith('git+') ? pkg.repository.url.slice(4) : pkg.repository?.url;
+          if (repositoryUrl !== 'https://github.com/ctrotech-tutor/vjsRouter.git') {
             throw new Error('package.json repository URL must identify the public source repository exactly.');
           }
           if (pkg.publishConfig?.access !== 'public' || pkg.publishConfig?.provenance !== true) {

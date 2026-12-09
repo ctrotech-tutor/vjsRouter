@@ -57,6 +57,7 @@
     "check": "node src/cli.ts check",
     "dev": "node src/cli.ts dev",
     "test": "npm run build:tool && node --test test/*.test.mjs",
+    "test:browser": "npm run build:tool && node --test e2e/browser-runtime.test.mjs",
     "pack:verify": "node --test test/package-install.test.mjs"
   },
   "dependencies": {
@@ -66,6 +67,8 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
+    "happy-dom": "^21.0.4",
+    "playwright": "^1.65.2",
     "typescript": "^7.0.2"
   }
 }

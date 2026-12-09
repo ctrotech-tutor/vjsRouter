@@ -69,8 +69,12 @@ test('packed package installs in an isolated consumer and its CLI checks and bui
   assert.ok(packed?.filename, 'npm pack should report the generated tarball filename.');
   assert.ok(packed.files.some(({ path: file }) => file === 'lib/cli.js'), 'the tarball must contain the CLI entry point.');
   assert.ok(packed.files.some(({ path: file }) => file === 'lib/build/build.js'), 'the tarball must contain build implementation code.');
+  assert.ok(packed.files.some(({ path: file }) => file === 'lib/browser/runtime.js'), 'the tarball must contain the optional browser runtime entry point.');
   assert.ok(packed.files.some(({ path: file }) => file === 'templates/starter/src/pages/index.html'), 'the tarball must include the starter template.');
   const packedPaths = new Set(packed.files.map(({ path: file }) => file));
+  const browserEntry = await readFile(path.join(packageSourceDirectory, 'lib/browser/runtime.js'), 'utf8');
+  assert.doesNotMatch(browserEntry, /\bfrom\s+['"]node:/, 'the browser entry point must not import Node built-ins.');
+  assert.doesNotMatch(browserEntry, /\bfrom\s+['"](?:parse5|postcss|postcss-value-parser)/, 'the browser entry point must not require production package dependencies.');
   assert.ok(packedPaths.has('LICENSE'), 'the tarball must include the selected license text.');
   for (const starterFile of [
     'templates/starter/gitignore',

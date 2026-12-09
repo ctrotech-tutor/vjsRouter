@@ -1,6 +1,6 @@
 # Proposal: optional browser runtime for zero-build HTML sites
 
-**Status:** experimental prototype implemented on this branch. It is not production-supported or published to a CDN; do not use the illustrative URL below as a real URL.
+**Status:** experimental prototype implemented on main. It is not production-supported or published to a CDN; do not use the illustrative URL below as a real URL. The npm registry's current latest version, `0.2.0`, predates this entry and its published tarball does not contain `lib/browser/runtime.js`; a future release is required before the browser URL can work.
 
 ## Summary
 
@@ -38,14 +38,14 @@ These are independent workflows for different constraints. Browser mode is addit
 
 ## Current prototype boundary
 
-The active-branch prototype is intentionally smaller than a supported release:
+The prototype on main is intentionally smaller than a supported release:
 
 - Entry point: `src/browser/runtime.ts`, compiled to `lib/browser/runtime.js` by the existing TypeScript build. It has no Node imports or production dependencies; the artifact is included by the existing `lib/` package allowlist.
 - Initialization: an ESM script tag directly inside `<head>` or `<body>` has one `data-vjsrouter-layout` URL. The URL must be same-origin with the page and cannot contain credentials. A static host must serve the complete page and the configured layout.
 - Composition: the runtime uses browser DOM APIs, the existing `vjs:head` and `vjs:content` markers, and page-title / language / charset / viewport precedence. It moves live page nodes, so it does not serialize the whole document or intentionally execute page scripts a second time.
 - Safety limits: executable scripts in the fetched layout are rejected. Relative asset URLs in a shared layout can resolve against the current route; root-relative asset URLs are the safe initial convention. The prototype does not implement the CLI's `basePath` rewriting.
 - Failure behavior: absent configuration is a no-op. A missing, invalid, cross-origin, or unreachable layout produces a warning and leaves the original page content in place.
-- Verification: unit tests use `happy-dom`, and `e2e/browser-runtime.test.mjs` provides Playwright checks for Chromium, Firefox, and WebKit in a dedicated CI matrix. The local environment has no Playwright browser installed, so the E2E job has not been observed passing here. A verified CDN/package URL is also required before release.
+- Verification: unit tests use `happy-dom`, and `e2e/browser-runtime.test.mjs` provides Playwright checks for Chromium, Firefox, and WebKit. The dedicated GitHub Actions browser matrix passed for all three engines on the merged prototype. The local environment still lacks installed Playwright browsers. A verified CDN/package URL is also required before release.
 
 This is a technical spike, not a promise that every existing CLI layout will work unchanged in browser mode. In particular, layout scripts and base-path deployments remain unsupported in the prototype.
 
@@ -109,7 +109,7 @@ Resolve the open questions below. Write a short public-facing guide outline and 
 
 ### Stage 2: Verify the prototype in real browsers
 
-The isolated browser entry and Playwright E2E harness now exist on this branch with no Node imports. Require passing Chromium, Firefox, and WebKit CI runs against shared fixtures, including scripts, stylesheets, nested routes, native navigation, JavaScript-disabled fallback, and failure handling. Do not advertise it or claim CDN availability while the artifact is unpublished.
+The isolated browser entry and Playwright E2E harness now exist on main with no Node imports. Require passing Chromium, Firefox, and WebKit CI runs against shared fixtures, including scripts, stylesheets, nested routes, native navigation, JavaScript-disabled fallback, and failure handling. Do not advertise it or claim CDN availability while the artifact is unpublished.
 
 ### Stage 3: Review whether it earns support
 
@@ -117,7 +117,7 @@ Measure size, test fallback and host behavior, collect user feedback, review the
 
 ### Stage 4: Version and document
 
-Only after package and CDN verification, document an exact version-pinned URL, supported browsers, hosting requirements, CSP, failure behavior, supported layout semantics, and the distinction from CLI build mode. Add the browser artifact to release checks.
+Only after package and CDN verification, document an exact version-pinned URL, supported browsers, hosting requirements, CSP, failure behavior, supported layout semantics, and the distinction from CLI build mode. The release workflow now gates npm publication on browser E2E runs in Chromium, Firefox, and WebKit, alongside the cross-platform package and documentation checks.
 
 ## Open decisions and release gates
 

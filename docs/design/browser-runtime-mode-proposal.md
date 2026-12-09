@@ -1,12 +1,12 @@
 # Proposal: optional browser runtime for zero-build HTML sites
 
-**Status:** experimental prototype implemented on main. It is not production-supported or published to a CDN; do not use the illustrative URL below as a real URL. The npm registry's current latest version, `0.2.0`, predates this entry and its published tarball does not contain `lib/browser/runtime.js`; a future release is required before the browser URL can work.
+**Status:** experimental browser runtime shipped in `vjsrouter@0.3.0` and remains outside the production-supported contract. The npm package is published. The owner reports that a demo loaded successfully from the version-pinned jsDelivr URL when served from its own origin root; the reproducible CDN smoke test and response-header/browser details have not yet been checked into this repository.
 
 ## Summary
 
 Explore a second, opt-in way to use vjsRouter for people who write ordinary HTML but cannot or do not want to install Node.js, npm, or run a CLI. The existing CLI remains the recommended build-time workflow and is not replaced or weakened.
 
-The most credible first browser feature is optional shared-layout composition. A prototype browser module now fetches a same-origin layout and inserts the current page's head and body content into its slots. Route paths and links remain ordinary static-site behavior. The browser module does not discover files, validate a project, run a development server, or create static output. It is not yet published or supported.
+The first browser feature is optional shared-layout composition. The browser module fetches a same-origin layout and inserts the current page's head and body content into its slots. Route paths and links remain ordinary static-site behavior. The browser module does not discover files, validate a project, run a development server, or create static output. It shipped in v0.3.0 and remains experimental rather than production-supported.
 
 ## Product distinction
 
@@ -38,14 +38,14 @@ These are independent workflows for different constraints. Browser mode is addit
 
 ## Current prototype boundary
 
-The prototype on main is intentionally smaller than a supported release:
+The v0.3.0 implementation is intentionally smaller than the supported CLI workflow:
 
 - Entry point: `src/browser/runtime.ts`, compiled to `lib/browser/runtime.js` by the existing TypeScript build. It has no Node imports or production dependencies; the artifact is included by the existing `lib/` package allowlist.
 - Initialization: an ESM script tag directly inside `<head>` or `<body>` has one `data-vjsrouter-layout` URL. The URL must be same-origin with the page and cannot contain credentials. A static host must serve the complete page and the configured layout.
 - Composition: the runtime uses browser DOM APIs, the existing `vjs:head` and `vjs:content` markers, and page-title / language / charset / viewport precedence. It moves live page nodes, so it does not serialize the whole document or intentionally execute page scripts a second time.
 - Safety limits: executable scripts in the fetched layout are rejected. Relative asset URLs in a shared layout can resolve against the current route; root-relative asset URLs are the safe initial convention. The prototype does not implement the CLI's `basePath` rewriting.
 - Failure behavior: absent configuration is a no-op. A missing, invalid, cross-origin, or unreachable layout produces a warning and leaves the original page content in place.
-- Verification: unit tests use `happy-dom`, and `e2e/browser-runtime.test.mjs` provides Playwright checks for Chromium, Firefox, and WebKit. The dedicated GitHub Actions browser matrix passed for all three engines on the merged prototype. The local environment still lacks installed Playwright browsers. The compiled entry measured 11,254 bytes raw, 3,094 bytes gzip, and 2,653 bytes Brotli in the current toolchain; package tests enforce provisional ceilings of 6 KiB gzip and 5 KiB Brotli, not a public performance promise. A verified CDN/package URL is also required before release.
+- Verification: unit tests use `happy-dom`, and `e2e/browser-runtime.test.mjs` provides Playwright checks for Chromium, Firefox, and WebKit. The dedicated GitHub Actions browser matrix passed for all three engines on the merged prototype. The local environment still lacks installed Playwright browsers. The compiled entry measured 11,254 bytes raw, 3,094 bytes gzip, and 2,653 bytes Brotli in the release toolchain; package tests enforce provisional ceilings of 6 KiB gzip and 5 KiB Brotli, not a public performance promise. The npm package is published, and the owner reports a successful CDN demo smoke test. Capture the response headers and browser/test details in a reproducible repository test before treating this as a maintained release gate.
 
 This is a technical spike, not a promise that every existing CLI layout will work unchanged in browser mode. In particular, layout scripts and base-path deployments remain unsupported in the prototype.
 
@@ -61,18 +61,18 @@ This is a technical spike, not a promise that every existing CLI layout will wor
 
 ## Candidate author experience
 
-Illustrative only. The prototype entry point is `lib/browser/runtime.js`, but no release containing it has been published and this URL is not usable:
+The published v0.3.0 entry point is `lib/browser/runtime.js`; the public guide uses this version-pinned jsDelivr URL:
 
 ```html
 <script
   type="module"
-  src="https://cdn.example.invalid/npm/vjsrouter@VERSION/lib/browser/runtime.js"
+  src="https://cdn.jsdelivr.net/npm/vjsrouter@0.3.0/lib/browser/runtime.js"
   data-vjsrouter-layout="/_layout.html"></script>
 ```
 
-A page includes the version-pinned script in its own HTML. The prototype reads configuration from the script element rather than relying on `document.currentScript`, which is not dependable for JavaScript modules. The layout remains a complete HTML document using `<!-- vjs:head -->` and `<!-- vjs:content -->`.
+A page includes the version-pinned script in its own HTML. The runtime reads configuration from the script element rather than relying on `document.currentScript`, which is not dependable for JavaScript modules. The layout remains a complete HTML document using `<!-- vjs:head -->` and `<!-- vjs:content -->`.
 
-The CDN host and final attribute names are still design decisions. The eventual example must use a real, immutable, published version and must not tell users to load `latest` in production.
+The owner's manual demo smoke test succeeded when the app was served from its own origin root; the exact response headers and browser/version evidence are not yet recorded here. Keep production URLs version-pinned; never recommend `latest`.
 
 ## Proposed composition contract
 
@@ -109,7 +109,7 @@ Resolve the open questions below. Write a short public-facing guide outline and 
 
 ### Stage 2: Verify the prototype in real browsers
 
-The isolated browser entry and Playwright E2E harness now exist on main with no Node imports. Require passing Chromium, Firefox, and WebKit CI runs against shared fixtures, including scripts, stylesheets, nested routes, native navigation, JavaScript-disabled fallback, and failure handling. Do not advertise it or claim CDN availability while the artifact is unpublished.
+The isolated browser entry and Playwright E2E harness ship in v0.3.0 with no Node imports. Chromium, Firefox, and WebKit CI coverage exists for shared fixtures, nested routes, native navigation, and failure handling. The owner reports the published CDN URL loaded in a consumer demo. The next step is to check that smoke test into the repository with recorded CDN response details; do not confuse the local-source browser matrix with CDN coverage.
 
 ### Stage 3: Review whether it earns support
 
@@ -117,7 +117,7 @@ Measure size, test fallback and host behavior, collect user feedback, review the
 
 ### Stage 4: Version and document
 
-Only after package and CDN verification, document an exact version-pinned URL, supported browsers, hosting requirements, CSP, failure behavior, supported layout semantics, and the distinction from CLI build mode. The release workflow now gates npm publication on browser E2E runs in Chromium, Firefox, and WebKit, alongside the cross-platform package and documentation checks.
+The v0.3.0 package and version-pinned URL are documented, and the owner reports a successful manual CDN demo. Record a reproducible browser check and the observed response details, then update the public guide with tested host requirements, CSP, failure behavior, supported layout semantics, and the distinction from CLI build mode. The release workflow gates npm publication on local-runtime browser E2E runs in Chromium, Firefox, and WebKit, alongside cross-platform package and documentation checks; those gates do not by themselves test CDN delivery.
 
 ## Open decisions and release gates
 

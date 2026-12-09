@@ -1,31 +1,34 @@
 # TSX application framework spike
 
-This is a disposable architecture experiment, not product code or a public API. It tests a small combination of React/TSX, Vite's CSS build pipeline, file-based route discovery, nested layouts, static parameter generation, and static HTML rendering.
+This is a disposable architecture experiment, not product code or a public API. It tests React/TSX with Vite's CSS build pipeline, file-based route discovery, nested layouts, static parameter generation, and static HTML rendering. It also has a Preact-compat build so a lighter runtime can be compared against the same source fixture.
 
 ## Run
 
 ```sh
 npm ci
 npm run check
-npm run build
 npm test
+npm run test:preact
 ```
 
-The app tree contains a root route, a nested docs layout, and `/docs/[slug]/` generated from `generateStaticParams()`. The build emits directory-index HTML and hashed CSS. A complete `<html>` document is rendered for each route; stylesheet links are placed in `<head>` in the initial response, not injected by browser JavaScript. The generated site includes no client JavaScript.
+The app tree contains a root route, a nested docs layout, and `/docs/[slug]/` generated from `generateStaticParams()`. Both builds emit directory-index HTML and a hashed CSS asset. Complete `<html>` documents are rendered for all routes; stylesheet links are placed in `<head>` in the initial response, not injected by browser JavaScript. The output includes no client JavaScript.
 
 ## Questions this spike tests
 
 - Can Vite load TSX modules for a small static renderer without us writing a compiler or bundler?
-- Can CSS imported into the build graph be emitted and linked before first paint?
+- Can CSS imported by the build graph be emitted and linked before first paint?
 - Are nested layouts and finite dynamic route generation understandable with a compact contract?
+- Does a lighter Preact-compatible renderer materially improve build speed or output for this static use case?
 - Can the static output preserve normal browser URLs and direct deep links?
 
 ## Initial evidence
 
-On the Arena sandbox (Node 22.22.3), five consecutive local builds of this four-route fixture took 0.406–0.420 seconds each after dependencies were installed. The emitted CSS is 1,159 bytes and the generated HTML files total about 2.9 KiB. This is a tiny synthetic fixture, not a performance claim or a comparison against Astro/Next/Vite; it only confirms that the proposed pipeline is not obviously slow at this scale. `npm audit` reported zero vulnerabilities at the time of the spike.
+On the Arena sandbox (Node 22.22.3), five alternating local builds per renderer took 0.393–0.562 seconds for React and 0.383–0.537 seconds for Preact. The medians were 0.410 seconds and 0.431 seconds respectively; this fixture shows no meaningful build-time win for Preact. Both produce the same four routes and 1,159-byte CSS asset; generated HTML differs only in a charset attribute's casing. For a static-only output, neither renderer ships browser JavaScript. React remains the leading candidate because its ecosystem matches the Next-inspired direction, while Preact is a viable smaller-runtime candidate if client hydration becomes important. This is not a hydration or large-site comparison.
 
-The production output has four complete HTML documents and one stylesheet, with no browser JavaScript. This is strong evidence for static TSX rendering, nested layouts, finite dynamic generation, and initial-document CSS linking. It does not prove browser paint timing; the CSS-link-before-body check validates the output contract, while a Playwright test remains a later requirement when a browser binary is available.
+The generated HTML files total about 2.9 KiB. These tiny synthetic numbers are not scale claims or comparisons against Astro, Next, or Vite; they only show the pipeline is not obviously slow at this fixture size. `npm audit` reported zero vulnerabilities at the time of the spike.
+
+The CSS-link-before-body test validates the emitted document contract but does not prove browser paint timing. I attempted to launch bundled headless Chromium for a throttled-network test; it exits before startup because this sandbox lacks the system library `libnspr4.so`. I did not add a large browser binary or OS-library workaround to the prototype. A real-browser first-paint test remains required in CI or another environment with browser prerequisites. Local static-server smoke tests returned 200 for the four generated routes and CSS asset.
 
 ## Deliberate limits
 
-No client hydration, browser router, server rendering, data fetching, error/loading boundaries, React Server Components, aliases, catch-all routes, base-path support, transactional output, or production-grade diagnostics. The route scanner and builder are intentionally small and unsuitable for publishing. A passing spike is evidence for a direction, not permission to copy this implementation into `src/`.
+No client hydration, browser router, server rendering, data fetching, error/loading boundaries, React Server Components, aliases, catch-all routes, base-path support, transactional output, or production-grade diagnostics. Preact is exercised through its React-compat alias, not as a separate public type/API contract. The route scanner and builder are intentionally small and unsuitable for publishing. A passing spike is evidence for a direction, not permission to copy this implementation into `src/`.

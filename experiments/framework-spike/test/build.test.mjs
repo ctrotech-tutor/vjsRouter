@@ -5,7 +5,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const outputDirectory = path.join(projectRoot, 'dist');
+const outputDirectory = path.join(projectRoot, process.env.VJS_TEST_OUTPUT_DIR ?? 'dist');
 
 async function htmlAt(...segments) {
   return readFile(path.join(outputDirectory, ...segments, 'index.html'), 'utf8');

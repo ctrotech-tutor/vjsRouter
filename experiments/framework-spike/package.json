@@ -8,16 +8,20 @@
   "scripts": {
     "check": "tsc --noEmit",
     "build": "node scripts/build.mjs",
-    "test": "npm run build && node --test"
+    "build:preact": "node scripts/build.mjs --preact",
+    "test": "npm run build && node --test test/build.test.mjs",
+    "test:preact": "node scripts/verify-preact.mjs"
   },
   "dependencies": {
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@types/node": "22.20.7",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@types/node": "22.20.7",
+    "preact": "^11.3.0",
+    "preact-render-to-string": "^6.8.3",
     "typescript": "7.0.2",
     "vite": "8.4.2"
   }

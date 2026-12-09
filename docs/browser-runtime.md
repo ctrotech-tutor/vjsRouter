@@ -2,7 +2,7 @@
 
 The optional browser runtime composes a complete HTML page with a shared HTML layout at page load. It is for authors who can host ordinary HTML files but do not want to install Node.js, initialize a vjsRouter project, or run the CLI. It does not replace the vjsRouter CLI or the static-build workflow.
 
-> **Release status:** this guide targets vjsRouter 0.3.0. The npm package currently published as 0.2.0 does not include the browser runtime. The version-pinned CDN URL below will not work until v0.3.0 has been published and the CDN has it available. Verify that release before copying the snippet.
+> **Release status:** vjsRouter 0.3.0, which includes the experimental browser runtime, is published on npm. The version-pinned jsDelivr URL below has been exercised successfully in the demo's manual browser smoke test when served from the demo directory's own origin root. This does not guarantee availability on every network or hosting setup; keep the URL pinned and verify it from your deployment environment.
 
 This is an experimental feature, not a supported router or a replacement for the CLI's validation and build guarantees.
 
@@ -51,7 +51,7 @@ The layout is also a complete HTML document. Include exactly one `<!-- vjs:head 
 </html>
 ```
 
-Use root-relative asset URLs such as `/assets/site.css` in the shared layout. Relative URLs can resolve differently from nested page routes. The initial runtime does not rewrite URLs or implement the CLI's `basePath` behavior.
+Use root-relative asset URLs such as `/assets/site.css` in the shared layout. Relative URLs can resolve differently from nested page routes. The initial runtime does not rewrite URLs or implement the CLI's `basePath` behavior. Serve the site from the origin root that these paths assume; for a local demo nested inside a larger repository, set the static server's document root to the demo folder. Opening it under a prefix such as `/examples/demo/` makes `/assets/...`, `/_layout.html`, and `/places/` resolve at the origin root instead, so the layout, styles, and links will fail.
 
 ## Composition behavior and limits
 

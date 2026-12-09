@@ -1,9 +1,9 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, createServer } from 'vite';
-import { readStylesheets } from './lib/assets.mjs';
-import { renderRoutes } from './lib/render.mjs';
-import { expandRoutes } from './lib/routes.mjs';
+import { readStylesheets } from './framework/assets.mjs';
+import { renderRoutes } from './framework/render.mjs';
+import { expandRoutes } from './framework/routes.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const appDirectory = path.join(projectRoot, 'src', 'app');

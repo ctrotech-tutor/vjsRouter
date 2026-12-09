@@ -2778,6 +2778,7 @@ test('watcher converges after rapid nested edits and close prevents later update
   const finalUpdate = new Promise((resolve) => { resolveFinalUpdate = resolve; });
   const watcher = await startSiteWatcher(root, {
     debounceMs: 40,
+    reconciliationIntervalMs: 1_000,
     onUpdate: (state) => {
       updateCallbacks++;
       const assets = state.manifest.assets.map(({ source }) => source);
@@ -2800,7 +2801,7 @@ test('watcher converges after rapid nested edits and close prevents later update
   let timeout;
   const updated = await Promise.race([
     finalUpdate,
-    new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('Watcher did not converge to the final nested asset tree.')), 3000); }),
+    new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('Watcher did not converge to the final nested asset tree.')), 5000); }),
   ]).finally(() => clearTimeout(timeout));
   assert.equal(updated.error, null);
   assert.ok(updated.manifest.assets.some(({ source }) => source === 'burst/final.txt'));

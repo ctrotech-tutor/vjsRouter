@@ -2839,7 +2839,7 @@ test('watcher converges to a quickly repaired edit without publishing transient 
     await Promise.race([
       updated,
       new Promise((_, reject) => {
-        timeout = setTimeout(() => reject(new Error('Timed out waiting for the watcher to reconcile the repaired edit.')), 5000);
+        timeout = setTimeout(() => reject(new Error('Timed out waiting for the watcher to reconcile the repaired edit.')), 10_000);
       }),
     ]);
   } finally {

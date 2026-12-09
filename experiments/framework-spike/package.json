@@ -10,7 +10,8 @@
     "build": "node scripts/build.mjs",
     "build:preact": "node scripts/build.mjs --preact",
     "test": "npm run build && node --test test/build.test.mjs",
-    "test:preact": "node scripts/verify-preact.mjs"
+    "test:preact": "node scripts/verify-preact.mjs",
+    "test:browser": "npm run build && node --test e2e/no-fouc.test.mjs"
   },
   "dependencies": {
     "react": "19.3.1",
@@ -20,6 +21,7 @@
     "@types/node": "22.20.7",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "playwright": "^1.65.2",
     "preact": "^11.3.0",
     "preact-render-to-string": "^6.8.3",
     "typescript": "7.0.2",

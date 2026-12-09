@@ -1,20 +1,14 @@
 # Build a small multi-page site from ordinary HTML files
 
-**Deck:** vjsRouter gives a folder of complete HTML pages clean URLs, a local development server, and a static build. Here’s a small site, from the first command to the generated files.
+**Deck:** Use vjsRouter to map complete HTML pages to clean URLs, work locally, validate routes, and build static output.
 
 **Status:** draft for technical and author review. Commands below were checked against the published `vjsrouter@0.2.0` package on Node.js 22.22.3 and npm 10.9.8. Last checked: 6 December 2026.
 
 ---
 
-A page is still a page. You write a complete HTML document, save it in a route-shaped folder, and link to it with an ordinary `<a>` element. vjsRouter discovers the pages, serves them while you work, and creates static files for deployment.
+Small websites often start with a few complete HTML pages. The friction tends to grow when pages repeat the same layout or routes need to be maintained by hand. vjsRouter uses a file-to-route convention: each page stays a complete HTML document, and its folder path determines its URL.
 
-There’s no browser-side router deciding what to display after a click. The browser follows the link and requests the next document, as it normally does. If that’s the kind of site you want to make, the workflow is intentionally small.
-
-I started looking for this kind of workflow while building websites on my phone. At first I was writing regular HTML, CSS, and JavaScript in WebCode and using its preview button. The trouble came when a site needed several pages: I was copying the same layout between files, or writing routing myself, and keeping everything consistent became tedious.
-
-I tried React from Termux because I was curious about frameworks, and I liked React. But on my Gionee F205, the work meant moving between an editor, Termux for installing packages and keeping the dev server running, and a browser for the preview. I also ended up using SPCK for the editing features I wanted. The phone could run parts of that setup, but keeping several apps open used memory and made quick experiments harder. That was a constraint of my setup, not a verdict on React.
-
-So I tried to bring some of the structure I liked to ordinary HTML: pages organized as files, routes that followed that structure, and a shared layout. The first version was a small tool I could reuse in my own projects. I later set it aside, then rebuilt vjsRouter in TypeScript when I realized other people starting on phones might run into similar friction. That’s the reason for this workflow. It isn’t a promise that the current package runs on every phone, or that it replaces React when a project needs a framework.
+Links remain ordinary `<a>` elements. When a visitor clicks one, the browser requests the next document. There is no client-side router controlling page changes.
 
 In this guide, we’ll scaffold a starter, add a `/notes/` page, check the project, and build it. The result is a handful of HTML and asset files, not a running production application.
 
@@ -192,7 +186,7 @@ Then add a route, run `npm run check` and `npm run build`, and inspect `dist/`. 
 
 ## Editorial / maintainer review before publication
 
-- The opening now uses the maintainer’s supplied phone-development story. Review it for voice and factual nuance; no additional personal scenes have been invented.
+- The opening now focuses on the file-to-route workflow. Personal origin details belong in the dedicated founder story.
 - Confirm the article’s eventual canonical URL and image/social preview in the project website before sharing it elsewhere.
 - Re-run the commands against the npm version that is current on publication day. This draft was checked against v0.2.0 on 6 December 2026.
 - Consider adding a real screenshot of the running starter after the maintainer chooses a final project name and page copy; the diagram graphic in the launch kit can accompany the article meanwhile.

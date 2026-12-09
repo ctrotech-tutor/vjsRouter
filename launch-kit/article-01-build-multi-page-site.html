@@ -1,12 +1,9 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Build a small multi-page site from ordinary HTML files</title><style>body{font:11pt/1.65 Arial,sans-serif;color:#18211e;max-width:760px;margin:38px auto;padding:0 32px}h1{font-size:27pt;line-height:1.15;letter-spacing:-.5pt;margin-bottom:10pt}h2{font-size:17pt;color:#294b45;margin-top:28pt;border-bottom:1px solid #d8d9ce;padding-bottom:5pt}p,li{margin:7pt 0}pre{white-space:pre-wrap;background:#18211e;color:#f2f1e8;padding:14pt;border-radius:8pt;font:9pt/1.5 Consolas,monospace}code{font:9.5pt Consolas,monospace;background:#f2f1e8;padding:1pt 3pt}pre code{background:transparent;padding:0}a{color:#294b45}</style></head><body><h1>Build a small multi-page site from ordinary HTML files</h1>
-<p><strong>Deck:</strong> vjsRouter gives a folder of complete HTML pages clean URLs, a local development server, and a static build. Here’s a small site, from the first command to the generated files.</p>
+<p><strong>Deck:</strong> Use vjsRouter to map complete HTML pages to clean URLs, work locally, validate routes, and build static output.</p>
 <p><strong>Status:</strong> draft for technical and author review. Commands below were checked against the published <code>vjsrouter@0.2.0</code> package on Node.js 22.22.3 and npm 10.9.8. Last checked: 6 December 2026.</p>
 <hr />
-<p>A page is still a page. You write a complete HTML document, save it in a route-shaped folder, and link to it with an ordinary <code>&lt;a&gt;</code> element. vjsRouter discovers the pages, serves them while you work, and creates static files for deployment.</p>
-<p>There’s no browser-side router deciding what to display after a click. The browser follows the link and requests the next document, as it normally does. If that’s the kind of site you want to make, the workflow is intentionally small.</p>
-<p>I started looking for this kind of workflow while building websites on my phone. At first I was writing regular HTML, CSS, and JavaScript in WebCode and using its preview button. The trouble came when a site needed several pages: I was copying the same layout between files, or writing routing myself, and keeping everything consistent became tedious.</p>
-<p>I tried React from Termux because I was curious about frameworks, and I liked React. But on my Gionee F205, the work meant moving between an editor, Termux for installing packages and keeping the dev server running, and a browser for the preview. I also ended up using SPCK for the editing features I wanted. The phone could run parts of that setup, but keeping several apps open used memory and made quick experiments harder. That was a constraint of my setup, not a verdict on React.</p>
-<p>So I tried to bring some of the structure I liked to ordinary HTML: pages organized as files, routes that followed that structure, and a shared layout. The first version was a small tool I could reuse in my own projects. I later set it aside, then rebuilt vjsRouter in TypeScript when I realized other people starting on phones might run into similar friction. That’s the reason for this workflow. It isn’t a promise that the current package runs on every phone, or that it replaces React when a project needs a framework.</p>
+<p>Small websites often start with a few complete HTML pages. The friction tends to grow when pages repeat the same layout or routes need to be maintained by hand. vjsRouter uses a file-to-route convention: each page stays a complete HTML document, and its folder path determines its URL.</p>
+<p>Links remain ordinary <code>&lt;a&gt;</code> elements. When a visitor clicks one, the browser requests the next document. There is no client-side router controlling page changes.</p>
 <p>In this guide, we’ll scaffold a starter, add a <code>/notes/</code> page, check the project, and build it. The result is a handful of HTML and asset files, not a running production application.</p>
 <h2>What you need</h2>
 <ul>
@@ -121,7 +118,7 @@ npm run dev
 <hr />
 <h2>Editorial / maintainer review before publication</h2>
 <ul>
-<li>The opening now uses the maintainer’s supplied phone-development story. Review it for voice and factual nuance; no additional personal scenes have been invented.</li>
+<li>The opening focuses on the file-to-route workflow. Personal origin details belong in the dedicated founder story.</li>
 <li>Confirm the article’s eventual canonical URL and image/social preview in the project website before sharing it elsewhere.</li>
 <li>Re-run the commands against the npm version that is current on publication day. This draft was checked against v0.2.0 on 6 December 2026.</li>
 <li>Consider adding a real screenshot of the running starter after the maintainer chooses a final project name and page copy; the diagram graphic in the launch kit can accompany the article meanwhile.</li>

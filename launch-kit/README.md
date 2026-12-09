@@ -4,11 +4,12 @@ A practical launch package for the published `vjsrouter@0.2.0` project. The writ
 
 ## Documents
 
-- `article-01-build-multi-page-site.md` / `.html`: full, tested tutorial draft with the maintainer’s phone-development origin context. It is explicitly marked for maintainer review and has not been published.
-- `article-02-why-i-rebuilt-vjsrouter.md` / `.html`: first-person founder-story draft drawn from the maintainer’s notes, including an Android/Termux compatibility caveat.
+- `article-01-build-multi-page-site.md` / `.html`: tested internal technical tutorial copy with maintainer notes. It is a working source, not the published platform copy.
+- `article-02-why-i-rebuilt-vjsrouter.md` / `.html`: first-person founder-story draft drawn from the maintainer’s notes.
 - `article-01-substack-devto-draft.md` / `.html`: clean shared tutorial copy with internal review notes removed.
-- `substack-article-01.html`: standalone Substack version with title, subtitle, and body clearly separated.
-- `article-01-devto-draft.md`: DEV.to Markdown with YAML front matter and `published: false`. Add `canonical_url` after the Substack article is live.
+- `substack-article-01.html`: standalone Substack version with title, subtitle, and body clearly separated. Published at [Substack](https://ctrotech.substack.com/p/build-a-small-multi-page-site-from?r=5tyg78&utm_campaign=post&utm_medium=web).
+- `article-01-devto-draft.md`: Markdown source copy for the live DEV.to post. Its front matter records `published: true` and the Substack canonical URL. Published at [DEV.to](https://dev.to/ctrotech/build-a-small-multi-page-site-from-ordinary-html-files-o7o).
+- `article-01-hacker-noon-final.md` and `article-01-hashnode-final.md`: finalized, clean technical Markdown copies ready for those editors.
 - `article-02-founder-followup-draft.md` / `.html`: clean copy of the approved founder story for a later follow-up.
 - `whatsapp-group-and-status-drafts.html`: group announcement and three-frame WhatsApp Status copy.
 - `editorial-and-article-plan.html`: writing standards, verified product facts, sequenced article roadmap, detailed first-article brief, workflow and review checklist.
@@ -38,4 +39,4 @@ Graphics use the existing site's ink, paper, moss, coral and blue palette, with 
 - Not a client-side SPA router; production does not need the vjsRouter server/runtime.
 - Claims, command details and public links must be rechecked against current docs before publication.
 
-The copy is approved but not published. Recheck the current package version and links on posting day. Publishing connectors for WhatsApp, Substack, and DEV.to are not available in this workspace, so post from the owner’s accounts.
+Article 01 is live on Substack and DEV.to (links above). The HackerNoon and Hashnode copies remain unpublished and ready for their editors. WhatsApp Status assets remain drafts; do not post them without approval. Recheck package details and links before any future distribution.

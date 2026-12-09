@@ -98,6 +98,7 @@ test('packed package installs in an isolated consumer and its CLI checks and bui
     'docs/layouts-and-html.md',
     'docs/development-server.md',
     'docs/deployment.md',
+    'docs/browser-runtime.md',
     'docs/troubleshooting.md',
     'docs/design/route-contract.md',
     'docs/design/configuration-contract.md',

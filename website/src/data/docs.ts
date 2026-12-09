@@ -63,6 +63,13 @@ export const documentation = [
     keywords: ['hosting', 'static files', 'Vercel', 'CDN', 'dist'],
   },
   {
+    id: 'browser-runtime',
+    title: 'Browser runtime (experimental)',
+    section: 'Run & ship',
+    summary: 'Compose complete HTML pages with a same-origin shared layout at runtime, without the CLI.',
+    keywords: ['browser', 'runtime', 'layout', 'CDN', 'no build', 'experimental'],
+  },
+  {
     id: 'troubleshooting',
     title: 'Troubleshooting',
     section: 'Run & ship',

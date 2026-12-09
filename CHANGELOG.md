@@ -2,6 +2,12 @@
 
 All notable changes to vjsRouter are documented here. Keep entries user-focused; add a release date only when it has been verified.
 
+## 0.3.0
+
+- Added an experimental, opt-in browser runtime for composing complete HTML pages into a same-origin shared layout without the CLI or a build step.
+- Kept browser mode separate from the CLI workflow; it does not add client-side navigation, project validation, base-path rewriting, or executable layout scripts.
+- Added Chromium, Firefox, and WebKit browser checks, package-entry verification, and release gating before npm publication.
+
 ## 0.2.0
 
 - Added `vjsrouter init [directory]` with a generic, branded HTML starter, `--no-install`, safe empty-directory checks, optional dependency installation, and ready-to-run npm scripts.

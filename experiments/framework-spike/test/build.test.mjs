@@ -11,12 +11,15 @@ async function htmlAt(...segments) {
   return readFile(path.join(outputDirectory, ...segments, 'index.html'), 'utf8');
 }
 
-test('static build emits nested layouts, dynamic routes, and render-blocking CSS without browser JS', async () => {
-  const [home, docs, layouts, typescript] = await Promise.all([
+test('manifest build emits static, dynamic, and catch-all pages with nested layouts and head CSS', async () => {
+  const [home, docs, layouts, typescript, reference, routeGraph, staticOutput] = await Promise.all([
     htmlAt(),
     htmlAt('docs'),
     htmlAt('docs', 'layouts'),
     htmlAt('docs', 'typescript'),
+    htmlAt('docs', 'reference'),
+    htmlAt('docs', 'reference', 'route-graph'),
+    htmlAt('docs', 'reference', 'static-output'),
   ]);
 
   assert.match(home, /<title>Home · vjsRouter app spike<\/title>/);
@@ -26,8 +29,13 @@ test('static build emits nested layouts, dynamic routes, and render-blocking CSS
   assert.match(typescript, /TypeScript/);
   assert.match(layouts, /Generated route: \/docs\/layouts\//);
   assert.match(layouts, /Docs home/, 'the nested docs layout wraps generated child routes');
+  assert.match(layouts, /data-route-layout="guide"/, 'layout files under a dynamic segment apply to concrete static paths');
+  assert.match(reference, /<title>Reference · vjsRouter app spike<\/title>/);
+  assert.match(routeGraph, /Generated catch-all route: \/docs\/reference\/route-graph\//);
+  assert.match(staticOutput, /Generated catch-all route: \/docs\/reference\/static-output\//);
+  assert.match(routeGraph, /Docs home/, 'the captured docs layout is retained for a concrete catch-all path');
 
-  for (const html of [home, docs, layouts, typescript]) {
+  for (const html of [home, docs, layouts, typescript, reference, routeGraph, staticOutput]) {
     const headEnd = html.indexOf('</head>');
     const bodyStart = html.indexOf('<body>');
     const stylesheet = html.match(/<link rel="stylesheet" href="([^"]+\.css)"\s*\/?\>/);

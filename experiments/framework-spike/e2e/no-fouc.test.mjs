@@ -89,7 +89,15 @@ test('initial documents are styled without JavaScript and never paint before del
   const noJsContext = await browser.newContext({ javaScriptEnabled: false });
   t.after(() => noJsContext.close());
   const noJsPage = await noJsContext.newPage();
-  for (const route of ['/', '/docs/', '/docs/layouts/', '/docs/typescript/']) {
+  for (const route of [
+    '/',
+    '/docs/',
+    '/docs/layouts/',
+    '/docs/typescript/',
+    '/docs/reference/',
+    '/docs/reference/route-graph/',
+    '/docs/reference/static-output/',
+  ]) {
     const response = await noJsPage.goto(`${origin}${route}`, { waitUntil: 'load' });
     assert.equal(response?.status(), 200, `direct URL ${route} should load`);
     assert.equal(await noJsPage.locator('h1').count(), 1, `${route} should contain semantic page content without JavaScript`);

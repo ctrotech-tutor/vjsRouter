@@ -13,7 +13,15 @@ npx playwright install chromium  # one-time local prerequisite
 npm run test:browser
 ```
 
-The app tree contains a root route, a nested docs layout, and `/docs/[slug]/` generated from `generateStaticParams()`. Both builds emit directory-index HTML and a hashed CSS asset. Complete `<html>` documents are rendered for all routes; stylesheet links are placed in `<head>` in the initial response, not injected by browser JavaScript. The output includes no client JavaScript.
+The app tree contains a root route, nested docs and dynamic-segment layouts, `/docs/[slug]/`, and a non-empty `/docs/[...parts]/` catch-all generated from `generateStaticParams()`. Both builds emit seven directory-index HTML routes and a hashed CSS asset. Complete `<html>` documents are rendered for all routes; stylesheet links are placed in `<head>` in the initial response, not injected by browser JavaScript. The output includes no client JavaScript.
+
+## Route contract under test
+
+- Static directories, `[slug]` parameters, and terminal `[...parts]` catch-alls map to canonical trailing-slash URLs and directory-index output.
+- Specificity is deterministic: static segments beat parameters, parameters beat catch-alls. Same-shape patterns with different parameter names are ambiguous and rejected.
+- Every dynamic route needs a finite `generateStaticParams()` list for static output. Catch-all values are non-empty arrays; generated path segments must be lower-case portable slugs. Traversal, separators, Windows device names, duplicate output paths, and unsafe request encodings fail.
+- Request-path normalization decodes each segment once, rejects encoded separators/dot traversal/malformed escapes, and preserves query/fragment data separately from route matching.
+- Optional catch-alls, base paths, aliases, and server-time dynamic resolution are not implemented in this experiment.
 
 ## Questions this spike tests
 
@@ -25,9 +33,9 @@ The app tree contains a root route, a nested docs layout, and `/docs/[slug]/` ge
 
 ## Initial evidence
 
-On the Arena sandbox (Node 22.22.3), five alternating local builds per renderer took 0.393–0.562 seconds for React and 0.383–0.537 seconds for Preact. The medians were 0.410 seconds and 0.431 seconds respectively; this fixture shows no meaningful build-time win for Preact. Both produce the same four routes and 1,159-byte CSS asset; generated HTML differs only in a charset attribute's casing. For a static-only output, neither renderer ships browser JavaScript. React remains the leading candidate because its ecosystem matches the Next-inspired direction, while Preact is a viable smaller-runtime candidate if client hydration becomes important. This is not a hydration or large-site comparison.
+On the Arena sandbox (Node 22.22.3), five alternating local builds per renderer of the current seven-route fixture took 0.392–0.556 seconds for React and 0.398–0.527 seconds for Preact. The medians were 0.420 seconds and 0.400 seconds respectively; the spread and tiny workload do not support a meaningful speed winner. Both produce the same seven routes, 5,283 total HTML bytes, and 1,159-byte CSS asset; generated HTML differs only in a charset attribute's casing. For static output, neither renderer ships browser JavaScript. React remains the leading candidate for ecosystem alignment with the Next-inspired direction; Preact remains a viable smaller-runtime candidate if hydration proves important. This is not a hydration or large-site comparison.
 
-The generated HTML files total about 2.9 KiB. These tiny synthetic numbers are not scale claims or comparisons against Astro, Next, or Vite; they only show the pipeline is not obviously slow at this fixture size. `npm audit` reported zero vulnerabilities at the time of the spike.
+These synthetic measurements are not scale claims or comparisons against Astro, Next, or Vite. They only show the pipeline is not obviously slow at this fixture size. `npm audit` reported zero vulnerabilities at the time of the spike.
 
 The browser test at `e2e/no-fouc.test.mjs` disables JavaScript and checks authored styles on direct routes, then delays CSS and asserts that first contentful paint does not precede stylesheet completion. It passed in the dedicated GitHub Actions workflow on Node 22.18 and 24 using Playwright 1.65.2 / Chromium 159.0.8154.6. I attempted a local bundled Chromium run, but this sandbox lacks `libnspr4.so`; the browser evidence comes from CI. This verifies the static fixture's initial-document CSS behavior, not future client-side navigation or hydration. Local static-server smoke tests returned 200 for the four generated routes and CSS asset.
 

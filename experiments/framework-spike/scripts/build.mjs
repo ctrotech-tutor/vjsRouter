@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { build, createServer } from 'vite';
 import { readStylesheets } from './framework/assets.mjs';
 import { renderRoutes } from './framework/render.mjs';
-import { expandRoutes } from './framework/routes.mjs';
+import { discoverRouteManifest } from './framework/routes.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const appDirectory = path.join(projectRoot, 'src', 'app');
@@ -21,12 +21,12 @@ async function main() {
     logLevel: 'error',
   });
   try {
-    const routes = await expandRoutes(vite, appDirectory, projectRoot);
+    const manifest = await discoverRouteManifest(vite, appDirectory, projectRoot);
     const stylesheets = await readStylesheets(outputDirectory);
-    await renderRoutes({ vite, routes, stylesheets, projectRoot, outputDirectory, runtime });
-    console.log(`Built ${routes.length} static routes and ${stylesheets.length} stylesheet(s) with ${runtime} to ${path.relative(projectRoot, outputDirectory)}/.`);
-    for (const route of routes) {
-      console.log(`  /${route.segments.length ? `${route.segments.join('/')}/` : ''}  ← ${route.page.source}`);
+    await renderRoutes({ vite, manifest, stylesheets, outputDirectory, runtime });
+    console.log(`Built ${manifest.staticRoutes.length} static routes from ${manifest.routes.length} patterns and ${stylesheets.length} stylesheet(s) with ${runtime} to ${path.relative(projectRoot, outputDirectory)}/.`);
+    for (const route of manifest.staticRoutes) {
+      console.log(`  ${route.pathname}  ← ${route.source}`);
     }
   } finally {
     await vite.close();

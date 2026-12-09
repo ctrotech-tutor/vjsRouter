@@ -122,6 +122,8 @@ jobs:
           node-version: 24.x
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
+      - name: Install package dependencies for prepack
+        run: npm ci
       - name: Use npm CLI with trusted-publishing support
         run: npm install --global npm@12.2.3
       - name: Verify tag, package metadata, and release gate

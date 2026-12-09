@@ -43,7 +43,16 @@ jobs:
           cache-dependency-path: experiments/framework-spike/package-lock.json
       - run: npm ci
       - run: npm run check
-      - run: npm test
+      - name: Run static build tests
+        run: |
+          set +e
+          npm test > /tmp/vjsrouter-spike-test.log 2>&1
+          status=$?
+          cat /tmp/vjsrouter-spike-test.log
+          if [ "$status" -ne 0 ]; then
+            python3 -c "from pathlib import Path; s=Path('/tmp/vjsrouter-spike-test.log').read_text().replace('%','%25').replace('\\r','%0D').replace('\\n','%0A'); print('::error title=Static build test output::'+s)"
+            exit "$status"
+          fi
       - run: npm run test:preact
       - run: npm audit
       - name: Install Chromium and system dependencies

@@ -57,6 +57,7 @@ test('Tailwind and Bootstrap compile as local Vite CSS profiles without changing
   assert.match(tailwind.css, /--spacing:/, 'Tailwind emits its generated theme variables');
   assert.match(bootstrap.css, /--bs-/, 'Bootstrap emits its component and theme variables');
   assert.ok(bootstrap.css.indexOf('@layer vendor') < bootstrap.css.indexOf('@layer reset'), 'Bootstrap is assigned a lower-priority vendor layer than application CSS');
+  assert.match(bootstrap.css, /--bs-body-font-family:/, 'Bootstrap body typography uses the app font stack so the local font is actually requested');
   assert.ok(bootstrap.cssBytes > tailwind.cssBytes * 8, 'the full Bootstrap stylesheet is substantially larger than this scanned Tailwind fixture');
 
   const bootstrapCss = await readFile(path.join(projectRoot, 'node_modules/bootstrap/dist/css/bootstrap.min.css'));

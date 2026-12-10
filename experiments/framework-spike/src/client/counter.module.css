@@ -1,0 +1,19 @@
+.counter {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-block: 1.5rem;
+  padding: 1rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+}
+
+.counter button {
+  border: 0;
+  border-radius: 0.25rem;
+  padding: 0.5rem 0.75rem;
+  color: white;
+  background: #263a53;
+  font: inherit;
+  cursor: pointer;
+}

@@ -1,0 +1,4 @@
+.guideFrame {
+  border-inline-start: 0.25rem solid var(--accent);
+  padding-inline-start: 1rem;
+}

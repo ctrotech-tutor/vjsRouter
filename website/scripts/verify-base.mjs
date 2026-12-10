@@ -17,6 +17,16 @@ const build = spawnSync('npm', ['run', 'build'], {
 if (build.status !== 0) process.exit(build.status ?? 1);
 
 const dist = path.join(root, 'dist');
+const repositoryRoot = path.dirname(root);
+const packageVersion = JSON.parse(fs.readFileSync(path.join(repositoryRoot, 'package.json'), 'utf8')).version;
+const homepageHtml = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+const gettingStartedHtml = fs.readFileSync(path.join(dist, 'docs', 'getting-started', 'index.html'), 'utf8');
+if (!homepageHtml.includes(`vjsrouter ${packageVersion} is on npm.`)) {
+  throw new Error(`Built homepage release line does not match package.json version ${packageVersion}.`);
+}
+if (!gettingStartedHtml.includes(`vjsrouter@${packageVersion}`)) {
+  throw new Error(`Built Getting started release claim does not match package.json version ${packageVersion}.`);
+}
 const routeFiles = [
   'index.html',
   '404.html',

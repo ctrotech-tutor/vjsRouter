@@ -1,0 +1,17 @@
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  border: 1px solid #5f7d54;
+  border-radius: 999px;
+  padding: 0.45rem 0.8rem;
+  background: #e6efdc;
+  color: #263c20;
+}
+
+.indicator {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  background: #47743e;
+}

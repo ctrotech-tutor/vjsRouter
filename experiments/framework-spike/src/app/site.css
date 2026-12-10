@@ -1,3 +1,15 @@
+@import '../styles/tokens.css';
+
+@font-face {
+  font-family: 'IBM Plex Sans Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 700;
+  font-stretch: 75% 100%;
+  src: url('../assets/fonts/ibm-plex-sans-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
 @layer reset, base, components;
 
 @layer reset {
@@ -6,17 +18,18 @@
 }
 
 @layer base {
-  :root { color-scheme: light; font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: #17201b; background: #f3f2e9; }
+  :root { color-scheme: light; font-family: 'IBM Plex Sans Variable', ui-sans-serif, system-ui, sans-serif; color: var(--ink); background: var(--page-background); }
   body { min-width: 320px; min-height: 100vh; }
   a { color: #176b54; text-underline-offset: 0.2em; }
   main { max-width: 68ch; padding: clamp(2rem, 8vw, 6rem) 1.5rem; }
   h1 { max-width: 13ch; margin: 0.2em 0; font-size: clamp(2.5rem, 8vw, 5.5rem); line-height: 0.98; letter-spacing: -0.065em; }
-  p { color: #526058; line-height: 1.75; }
+  p { color: var(--muted-ink); line-height: 1.75; }
 }
 
 @layer components {
   .site-shell { width: min(100% - 2rem, 1100px); margin: 0 auto; }
-  .eyebrow { color: #a94831; font: 600 0.72rem/1.3 ui-monospace, monospace; letter-spacing: 0.11em; text-transform: uppercase; }
+  .eyebrow { color: var(--accent); font: 600 0.72rem/1.3 ui-monospace, monospace; letter-spacing: 0.11em; text-transform: uppercase; }
+  .eyebrow::before { content: ""; display: inline-block; width: 0.65rem; height: 0.65rem; margin-right: 0.4rem; background: url('../assets/route-mark.svg') center / contain no-repeat; }
   nav { display: flex; flex-wrap: wrap; gap: 1.25rem; margin-top: 2rem; }
   .docs-frame { display: grid; grid-template-columns: 13rem minmax(0, 1fr); min-height: 100vh; }
   .docs-frame aside { display: flex; flex-direction: column; gap: 1rem; border-right: 1px solid #d5d8cc; padding: 2rem 1rem; }

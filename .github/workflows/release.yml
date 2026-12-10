@@ -63,6 +63,8 @@ jobs:
         working-directory: website
       - run: npm run check
         working-directory: website
+      - run: npm run verify:release
+        working-directory: website
       - run: npm run verify:base -- --base=/
         working-directory: website
       - run: npm run verify:base -- --base=/vjsRouter

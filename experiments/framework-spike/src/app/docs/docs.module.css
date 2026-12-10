@@ -1,0 +1,11 @@
+.title {
+  max-width: 16ch;
+  font-size: clamp(2.25rem, 5vw, 4rem);
+  letter-spacing: -0.05em;
+}
+
+.summary {
+  max-width: 52ch;
+  border-inline-start: 0.25rem solid var(--accent);
+  padding-inline-start: 1rem;
+}

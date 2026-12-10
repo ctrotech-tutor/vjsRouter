@@ -6,7 +6,7 @@ const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 
 for (const [args, env] of [
   [['scripts/build.mjs', '--preact'], process.env],
-  [['--test', 'test/build.test.mjs'], { ...process.env, VJS_TEST_OUTPUT_DIR: 'dist-preact' }],
+    [['--test', 'test/build.test.mjs', 'test/route-graph.test.mjs', 'test/metadata.test.mjs'], { ...process.env, VJS_TEST_OUTPUT_DIR: 'dist-preact' }],
 ]) {
   const result = spawnSync(process.execPath, args, {
     cwd: projectRoot,

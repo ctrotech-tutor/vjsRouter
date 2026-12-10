@@ -22,10 +22,19 @@ export interface ResolvedMetadata {
   };
 }
 
+export interface ExternalStylesheet {
+  href: string;
+  integrity: string;
+  crossOrigin: 'anonymous';
+  referrerPolicy: 'no-referrer';
+}
+
+export type StylesheetLink = string | ExternalStylesheet;
+
 export interface RootLayoutProps {
   children: ReactNode;
   metadata: ResolvedMetadata;
-  stylesheets: readonly string[];
+  stylesheets: readonly StylesheetLink[];
 }
 
 const openGraphProperties = [
@@ -50,7 +59,17 @@ export default function RootLayout({ children, metadata: pageMetadata, styleshee
           const content = pageMetadata.openGraph[key];
           return content ? <meta key={property} property={property} content={content} /> : null;
         })}
-        {stylesheets.map((href) => <link key={href} rel="stylesheet" href={href} />)}
+        {stylesheets.map((stylesheet) => typeof stylesheet === 'string'
+          ? <link key={stylesheet} rel="stylesheet" href={stylesheet} />
+          : <link
+              key={stylesheet.href}
+              rel="stylesheet"
+              href={stylesheet.href}
+              integrity={stylesheet.integrity}
+              crossOrigin={stylesheet.crossOrigin}
+              referrerPolicy={stylesheet.referrerPolicy}
+            />,
+        )}
       </head>
       <body>
         <div className="site-shell">{children}</div>

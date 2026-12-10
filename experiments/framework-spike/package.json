@@ -9,7 +9,10 @@
     "check": "tsc --noEmit",
     "build": "node scripts/build.mjs",
     "build:preact": "node scripts/build.mjs --preact",
-    "test": "npm run build && node --test test/build.test.mjs test/route-graph.test.mjs test/output-transaction.test.mjs test/metadata.test.mjs test/render-output-collision.test.mjs test/vite-asset-collision.test.mjs",
+    "build:tailwind": "node scripts/build.mjs --css-framework tailwind",
+    "build:bootstrap": "node scripts/build.mjs --css-framework bootstrap",
+    "build:bootstrap:cdn": "node scripts/build.mjs --css-framework bootstrap-cdn",
+    "test": "npm run build && node --test test/build.test.mjs test/cdn-stylesheets.test.mjs test/css-frameworks.test.mjs test/route-graph.test.mjs test/output-transaction.test.mjs test/metadata.test.mjs test/render-output-collision.test.mjs test/vite-asset-collision.test.mjs",
     "test:preact": "node scripts/verify-preact.mjs",
     "test:browser": "npm run build && node --test e2e/no-fouc.test.mjs"
   },
@@ -18,12 +21,15 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
     "@types/node": "22.20.7",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
+    "bootstrap": "5.3.9",
     "playwright": "^1.65.2",
     "preact": "^11.3.0",
     "preact-render-to-string": "^6.8.3",
+    "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite": "8.4.2"
   }

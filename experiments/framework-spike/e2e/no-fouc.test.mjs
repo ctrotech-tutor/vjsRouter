@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const outputDirectory = path.join(projectRoot, 'dist');
+const outputDirectory = path.join(projectRoot, process.env.VJS_TEST_OUTPUT_DIR ?? 'dist');
 const contentTypes = new Map([
   ['.css', 'text/css; charset=utf-8'],
   ['.html', 'text/html; charset=utf-8'],
@@ -144,6 +144,14 @@ test('initial documents are styled without JavaScript and never paint before del
     if (route === '/') {
       const localWidth = await noJsPage.locator('main').evaluate((element) => getComputedStyle(element).maxWidth);
       assert.equal(localWidth, '960px', 'the home page CSS module is delivered and applied without JavaScript');
+      if (process.env.VJS_TEST_CSS_FRAMEWORK) {
+        const utility = await noJsPage.locator('main > p.description, main > p[class*="_description_"]').evaluate((element) => ({
+          paddingTop: getComputedStyle(element).paddingTop,
+          textAlign: getComputedStyle(element).textAlign,
+        }));
+        assert.ok(Number.parseFloat(utility.paddingTop) > 0, `${process.env.VJS_TEST_CSS_FRAMEWORK} utilities apply without JavaScript`);
+        assert.equal(utility.textAlign, 'center', `${process.env.VJS_TEST_CSS_FRAMEWORK} text utility applies without JavaScript`);
+      }
     }
     if (route === '/docs/') {
       const localBorder = await noJsPage.locator('h1 + p').evaluate((element) => getComputedStyle(element).borderInlineStartWidth);

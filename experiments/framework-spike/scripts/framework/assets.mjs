@@ -120,13 +120,15 @@ export async function assertNoPublicAssetCollisions(publicDirectory, outputDirec
   }
 }
 
-export async function readStylesheets(outputDirectory) {
+export async function readStylesheets(outputDirectory, globalSource = 'src/app/site.css') {
   const manifestPath = path.join(outputDirectory, '.vite', 'manifest.json');
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-  const entry = manifest['src/app/site.css'];
+  const entry = manifest[globalSource];
   if (!entry?.file || !entry.file.endsWith('.css')) {
-    throw new Error('Vite manifest does not contain the built CSS entry src/app/site.css.');
+    throw new Error(`Vite manifest does not contain the built CSS entry ${globalSource}.`);
   }
+  const global = new Set([`/${entry.file.split(path.sep).join('/')}`]);
+  for (const file of entry.css ?? []) global.add(`/${file.split(path.sep).join('/')}`);
   const modules = new Map();
   for (const [key, item] of Object.entries(manifest)) {
     if (!key.endsWith('.module.css')) continue;
@@ -134,7 +136,7 @@ export async function readStylesheets(outputDirectory) {
     modules.set(item.src ?? key, outputFiles);
   }
   return {
-    global: [`/${entry.file.split(path.sep).join('/')}`],
+    global: [...global],
     modules,
   };
 }

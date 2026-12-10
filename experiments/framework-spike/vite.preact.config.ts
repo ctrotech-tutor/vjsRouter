@@ -1,11 +1,13 @@
 import { defineConfig } from 'vite';
+import tailwindcss from '@tailwindcss/vite';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   root: projectRoot,
+  plugins: mode === 'tailwind' ? [tailwindcss()] : [],
   publicDir: path.join(projectRoot, 'public'),
   resolve: {
     alias: [
@@ -19,8 +21,5 @@ export default defineConfig({
     manifest: true,
     sourcemap: false,
     assetsInlineLimit: 0,
-    rollupOptions: {
-      input: path.join(projectRoot, 'src/app/site.css'),
-    },
   },
-});
+}));

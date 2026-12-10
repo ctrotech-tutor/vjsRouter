@@ -46,8 +46,16 @@ jobs:
       - run: npm test
       - run: npm run test:preact
       - run: npm audit
-      - name: Install Chromium and system dependencies
-        run: npx playwright install --with-deps chromium
+      - name: Install Chromium and system dependencies with network retries
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep "$((attempt * 10))"; fi
+          done
+          exit 1
       - name: Run browser tests with actionable failure details
         shell: bash
         run: |

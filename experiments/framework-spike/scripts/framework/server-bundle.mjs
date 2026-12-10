@@ -32,7 +32,13 @@ function moduleSpecifier(fromFile, sourceFile) {
   return relative;
 }
 
-export async function assertServerOutputAvailable(outputDirectory) {
+export async function assertServerOutputAvailable(outputDirectory, manifest) {
+  const conflictingRoute = manifest?.staticRoutes?.find((route) =>
+    typeof route.output === 'string' && (route.output === 'server' || route.output.startsWith('server/')),
+  );
+  if (conflictingRoute) {
+    throw new Error(`Cannot emit the SSR bundle because static route ${conflictingRoute.pathname} writes into the reserved server/ output directory. Rename that route or use static-only output.`);
+  }
   const serverDirectory = path.join(outputDirectory, 'server');
   try {
     await lstat(serverDirectory);
@@ -69,7 +75,7 @@ export async function enumerateStaticAssets(staticDirectory, manifest) {
 }
 
 function serverEntrySource({ entryFile, projectRoot, manifest, staticAssets, routeStylesheets }) {
-  const ssrRoutes = manifest.routes.filter((route) => route.renderMode === 'ssr');
+  const ssrRoutes = manifest.routes.filter((route) => route.renderMode === 'ssr' || route.renderMode === 'hybrid');
   if (ssrRoutes.length === 0) throw new Error('Cannot emit a server bundle without an SSR route.');
 
   const imports = [
@@ -171,7 +177,7 @@ export async function buildNodeServerBundle({
   manifest,
   routeStylesheets,
 }) {
-  await assertServerOutputAvailable(outputDirectory);
+  await assertServerOutputAvailable(outputDirectory, manifest);
   const staticAssets = await enumerateStaticAssets(outputDirectory, manifest);
   const entryFile = path.join(stagingDirectory, 'server-entry.generated.mjs');
   await writeFile(entryFile, serverEntrySource({ entryFile, projectRoot, manifest, staticAssets, routeStylesheets }));

@@ -56,22 +56,24 @@ async function visit({ vite, appDirectory, projectRoot, directory, rawSegments, 
       const hasRenderMode = Object.hasOwn(pageModule, 'renderMode');
       const renderMode = hasRenderMode ? pageModule.renderMode : 'static';
       const hasStaticParamGenerator = Object.hasOwn(pageModule, 'generateStaticParams');
-      if (!['static', 'ssr'].includes(renderMode)) {
-        throw new Error(`${source}: renderMode must be "static" or "ssr".`);
+      if (!['static', 'ssr', 'hybrid'].includes(renderMode)) {
+        throw new Error(`${source}: renderMode must be "static", "ssr", or "hybrid".`);
       }
       if (hasStaticParamGenerator && typeof pageModule.generateStaticParams !== 'function') {
         throw new Error(`${source}: generateStaticParams must be a function when exported.`);
       }
+      if (renderMode !== 'static' && !dynamic) {
+        throw new Error(`${source}: renderMode "${renderMode}" requires a dynamic route segment.`);
+      }
       let staticParams = [{}];
       if (renderMode === 'ssr') {
-        if (!dynamic) throw new Error(`${source}: renderMode "ssr" requires a dynamic route segment.`);
         if (hasStaticParamGenerator) {
-          throw new Error(`${source}: SSR-only routes cannot export generateStaticParams(); hybrid rendering is deferred.`);
+          throw new Error(`${source}: SSR-only routes cannot export generateStaticParams(); use renderMode "hybrid" to combine static paths with SSR fallback.`);
         }
         staticParams = [];
       } else if (dynamic) {
         if (!hasStaticParamGenerator) {
-          throw new Error(`${source} has dynamic segments and must export generateStaticParams() for static output, or opt into renderMode "ssr".`);
+          throw new Error(`${source} has dynamic segments and must export generateStaticParams() for static or hybrid output, or opt into renderMode "ssr".`);
         }
         staticParams = await pageModule.generateStaticParams();
         if (!Array.isArray(staticParams) || staticParams.length === 0) {

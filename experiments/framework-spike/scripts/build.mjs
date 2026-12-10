@@ -84,7 +84,7 @@ async function main() {
     });
     try {
       manifest = await discoverRouteManifest(vite, appDirectory, projectRoot);
-      if (manifest.routes.some((route) => route.renderMode === 'ssr') && basePath.basePath) {
+      if (manifest.routes.some((route) => route.renderMode === 'ssr' || route.renderMode === 'hybrid') && basePath.basePath) {
         throw new Error('Server-rendered routes currently require the root base path; use --base-path only with static builds.');
       }
       const clientRegistryModule = await vite.ssrLoadModule('/src/client/islands.ts');
@@ -165,7 +165,7 @@ async function main() {
         outputDirectory: buildOutputDirectory,
         clientEntry: browserAssets?.scriptUrl,
       });
-      const ssrRoutes = manifest.routes.filter((route) => route.renderMode === 'ssr');
+      const ssrRoutes = manifest.routes.filter((route) => route.renderMode === 'ssr' || route.renderMode === 'hybrid');
       if (ssrRoutes.length > 0) {
         const routeStylesheets = new Map(ssrRoutes.map((route) => [
           route.source,

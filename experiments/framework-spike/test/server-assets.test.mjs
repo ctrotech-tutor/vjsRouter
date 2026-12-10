@@ -34,3 +34,15 @@ test('server asset inventory keeps public HTML and server-named files but omits 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('server-mode build rejects generated static routes that occupy server bundle output', async () => {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'vjs-server-route-collision-'));
+  try {
+    await assert.rejects(
+      assertServerOutputAvailable(root, { staticRoutes: [{ pathname: '/server/', output: 'server/index.html' }] }),
+      /static route \/server\/ writes into the reserved server\//,
+    );
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});

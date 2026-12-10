@@ -37,18 +37,29 @@ test('route render mode defaults to static and serializes explicit route modes',
   assert.deepEqual(manifest.staticRoutes.map(({ pathname }) => pathname), ['/']);
 });
 
-test('rejects unsupported render metadata and SSR hybrid routes with actionable errors', async () => {
+test('hybrid routes prerender declared params while retaining explicit fallback mode', async () => {
+  const manifest = await fixture("export const renderMode = 'hybrid'; export function generateStaticParams() { return [{ slug: 'popular' }]; } export default function Page() { return null; }");
+  const hybrid = manifest.routes.find((route) => route.pattern === '/docs/[slug]/');
+  assert.equal(hybrid.renderMode, 'hybrid');
+  assert.deepEqual(manifest.staticRoutes.map(({ pathname }) => pathname), ['/', '/docs/popular/']);
+});
+
+test('rejects unsupported render metadata and invalid SSR/hybrid route declarations', async () => {
   await assert.rejects(
     fixture("export const renderMode = 'client'; export default function Page() { return null; }") ,
-    /renderMode must be "static" or "ssr"/,
+    /renderMode must be "static", "ssr", or "hybrid"/,
   );
   await assert.rejects(
     fixture('export const renderMode = null; export default function Page() { return null; }') ,
-    /renderMode must be "static" or "ssr"/,
+    /renderMode must be "static", "ssr", or "hybrid"/,
   );
   await assert.rejects(
     fixture("export const renderMode = 'ssr'; export function generateStaticParams() { return [{ slug: 'one' }]; } export default function Page() { return null; }") ,
     /SSR-only routes cannot export generateStaticParams/,
+  );
+  await assert.rejects(
+    fixture("export const renderMode = 'hybrid'; export default function Page() { return null; }") ,
+    /must export generateStaticParams\(\) for static or hybrid output/,
   );
   await assert.rejects(
     fixture("export function generateStaticParams() { return [{ slug: 'one' }]; } export default function DynamicPage() { return null; }", "export const renderMode = 'ssr'; export default function Home() { return null; }") ,

@@ -113,7 +113,7 @@ export function startNodeRuntime({
     throw new TypeError('staticDirectory must be an absolute path to the built static output.');
   }
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new RangeError('port must be an integer from 0 through 65535.');
-  if (typeof renderRoute !== 'function' && manifest.routes.some((route) => route.renderMode === 'ssr')) {
+  if (typeof renderRoute !== 'function' && manifest.routes.some((route) => route.renderMode === 'ssr' || route.renderMode === 'hybrid')) {
     throw new TypeError('A production renderRoute function is required when the manifest contains SSR routes.');
   }
 
@@ -216,7 +216,7 @@ export function startNodeRuntime({
       return;
     }
 
-    if (resolved.route.renderMode !== 'ssr') {
+    if (resolved.route.renderMode !== 'ssr' && resolved.route.renderMode !== 'hybrid') {
       await serveNotFound({ request, response, staticDirectory, notFoundFile, logger });
       return;
     }

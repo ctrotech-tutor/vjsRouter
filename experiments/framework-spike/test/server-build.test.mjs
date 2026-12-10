@@ -27,8 +27,8 @@ test('built production server serves generated HTML, static assets, and real SSR
   const root = manifest.routes.find((route) => route.pattern === '/');
   const dynamic = manifest.routes.find((route) => route.pattern === '/docs/[slug]/');
   assert.equal(root.renderMode, 'static');
-  assert.equal(dynamic.renderMode, 'ssr');
-  assert.deepEqual(manifest.staticRoutes.map(({ pathname }) => pathname), ['/']);
+  assert.equal(dynamic.renderMode, 'hybrid');
+  assert.deepEqual(manifest.staticRoutes.map(({ pathname }) => pathname), ['/', '/docs/popular/']);
 
   const runtime = await startNodeServer({ port: 0, logger: { error() {} } });
   try {
@@ -36,11 +36,19 @@ test('built production server serves generated HTML, static assets, and real SSR
     assert.equal(home.status, 200);
     assert.match(home.body, /Static home from built output/);
 
+    const prerendered = await request(runtime.address, '/docs/popular/');
+    assert.equal(prerendered.status, 200);
+    assert.match(prerendered.body, /<title>Guide popular \| SSR fixture<\/title>/);
+    assert.match(prerendered.body, /Built SSR guide: (?:<!-- -->)?popular/);
+
     const ssr = await request(runtime.address, '/docs/a%20b/');
     assert.equal(ssr.status, 200);
     assert.match(ssr.headers['content-type'], /^text\/html/);
     assert.match(ssr.body, /<title>Guide a b \| SSR fixture<\/title>/);
     assert.match(ssr.body, /Built SSR guide: (?:<!-- -->)?a b/);
+    const prebuiltStylesheet = prerendered.body.match(/<link rel="stylesheet" href="([^"]+\.css)"/);
+    const fallbackStylesheet = ssr.body.match(/<link rel="stylesheet" href="([^"]+\.css)"/);
+    assert.equal(fallbackStylesheet?.[1], prebuiltStylesheet?.[1], 'static and SSR paths link the same global stylesheet graph');
 
     const escaped = await request(runtime.address, '/docs/%3Cscript%3E/');
     assert.equal(escaped.status, 200);

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import test from 'node:test';
@@ -74,6 +75,21 @@ test('manifest build emits static, dynamic, and catch-all pages with nested layo
   assert.match(css, /route-mark-[\w-]+\.svg/, 'CSS image URLs are rewritten to a hashed emitted asset');
   const routeMark = files.find((file) => /^route-mark-[\w-]+\.svg$/.test(file));
   assert.ok(routeMark, 'Vite emits the referenced SVG next to the compiled stylesheet');
+  assert.match(css, /@font-face[^}]*font-family:IBM Plex Sans Variable[^}]*font-display:swap/s, 'font-face uses a non-blocking swap policy');
+  assert.match(css, /font-weight:100 700/, 'the variable font weight range is preserved');
+  assert.match(css, /font-stretch:75% 100%/, 'the variable font width range is preserved');
+  const variableFont = files.find((file) => /^ibm-plex-sans-latin-wght-normal-[\w-]+\.woff2$/.test(file));
+  assert.ok(variableFont, 'Vite emits the referenced WOFF2 font with a content hash');
+  assert.ok(css.includes(variableFont), 'the font-face points at its emitted WOFF2 asset');
+  const fontSource = await readFile(path.join(projectRoot, 'src', 'assets', 'fonts', 'ibm-plex-sans-latin-wght-normal.woff2'));
+  const fontOutput = await readFile(path.join(outputDirectory, 'assets', variableFont));
+  assert.deepEqual(fontOutput, fontSource, 'Vite preserves the vendored font bytes');
+  const fontHash = createHash('sha256').update(fontSource).digest('hex');
+  const fontProvenance = await readFile(path.join(projectRoot, 'src', 'assets', 'fonts', 'README.md'), 'utf8');
+  assert.ok(fontProvenance.includes(`SHA-256: \`${fontHash}\``), 'the provenance note records the source font digest');
+  const fontLicense = await fileAt('licenses', 'OFL-1.1-IBM-Plex-Sans.txt');
+  assert.match(fontLicense, /SIL OPEN FONT LICENSE Version 1\.1/);
+  assert.equal(fontLicense, await readFile(path.join(projectRoot, 'public', 'licenses', 'OFL-1.1-IBM-Plex-Sans.txt'), 'utf8'), 'font license is copied into static output');
   const publicIcon = await fileAt('favicon.svg');
   assert.match(publicIcon, /<svg\b/, 'public assets are copied without joining the authored CSS bundle');
   assert.equal(publicIcon, await readFile(path.join(projectRoot, 'public', 'favicon.svg'), 'utf8'), 'public assets are copied byte-for-byte');

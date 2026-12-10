@@ -13,6 +13,7 @@ const contentTypes = new Map([
   ['.css', 'text/css; charset=utf-8'],
   ['.html', 'text/html; charset=utf-8'],
   ['.svg', 'image/svg+xml'],
+  ['.woff2', 'font/woff2'],
 ]);
 
 async function resolveStaticFile(target) {
@@ -114,6 +115,7 @@ test('initial documents are styled without JavaScript and never paint before del
   const noJsContext = await browser.newContext({ javaScriptEnabled: false });
   t.after(() => noJsContext.close());
   const noJsPage = await noJsContext.newPage();
+  const fontResponsePromise = noJsPage.waitForResponse((response) => response.url().includes('ibm-plex-sans-latin-wght-normal-'));
   for (const route of [
     '/',
     '/docs/',
@@ -133,6 +135,15 @@ test('initial documents are styled without JavaScript and never paint before del
     assert.ok(Number.parseFloat(style.heading) > 40, `${route} should use the authored CSS (got ${style.heading})`);
     assert.equal(style.background, 'rgb(243, 242, 233)', `${route} should apply the authored background color`);
   }
+
+  const fontResponse = await fontResponsePromise;
+  assert.equal(fontResponse.status(), 200, 'the browser should fetch the CSS-referenced WOFF2 font');
+  assert.equal(await fontResponse.headerValue('content-type'), 'font/woff2');
+  assert.equal(
+    await noJsPage.evaluate(() => document.fonts.check('400 16px "IBM Plex Sans Variable"')),
+    true,
+    'the CSS font face should be available after loading with JavaScript disabled',
+  );
 
   const manifest = JSON.parse(await readFile(path.join(outputDirectory, '.vite', 'manifest.json'), 'utf8'));
   const imageFile = manifest['src/assets/route-mark.svg']?.file;

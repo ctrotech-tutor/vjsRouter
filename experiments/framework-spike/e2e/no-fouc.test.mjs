@@ -38,9 +38,12 @@ async function resolveStaticFile(target) {
 }
 
 function sendFile(response, file, fileInfo, status, method) {
+  const relativeFile = path.relative(outputDirectory, file);
+  const isHashedAsset = path.dirname(relativeFile) === 'assets' && /-[A-Za-z0-9_-]{8,}\.[^/.]+$/.test(path.basename(file));
   response.writeHead(status, {
     'content-type': contentTypes.get(path.extname(file)) ?? 'application/octet-stream',
     'content-length': fileInfo.size,
+    'cache-control': isHashedAsset ? 'public, max-age=31536000, immutable' : 'no-cache',
     'x-content-type-options': 'nosniff',
   });
   if (method === 'HEAD') response.end();
@@ -115,6 +118,7 @@ test('initial documents are styled without JavaScript and never paint before del
   const noJsContext = await browser.newContext({ javaScriptEnabled: false });
   t.after(() => noJsContext.close());
   const noJsPage = await noJsContext.newPage();
+  const stylesheetResponsePromise = noJsPage.waitForResponse((response) => new URL(response.url()).pathname.endsWith('.css'));
   const fontResponsePromise = noJsPage.waitForResponse((response) => response.url().includes('ibm-plex-sans-latin-wght-normal-'));
   for (const route of [
     '/',
@@ -127,6 +131,7 @@ test('initial documents are styled without JavaScript and never paint before del
   ]) {
     const response = await noJsPage.goto(`${origin}${route}`, { waitUntil: 'load' });
     assert.equal(response?.status(), 200, `direct URL ${route} should load`);
+    assert.equal(await response?.headerValue('cache-control'), 'no-cache', `${route} HTML should be revalidated rather than cached as immutable`);
     assert.equal(await noJsPage.locator('h1').count(), 1, `${route} should contain semantic page content without JavaScript`);
     const style = await noJsPage.evaluate(() => ({
       heading: getComputedStyle(document.querySelector('h1')).fontSize,
@@ -136,9 +141,17 @@ test('initial documents are styled without JavaScript and never paint before del
     assert.equal(style.background, 'rgb(243, 242, 233)', `${route} should apply the authored background color`);
   }
 
+  const stylesheetResponse = await stylesheetResponsePromise;
+  assert.equal(stylesheetResponse.status(), 200, 'the stylesheet is delivered to the browser');
+  assert.equal(
+    await stylesheetResponse.headerValue('cache-control'),
+    'public, max-age=31536000, immutable',
+    'content-hashed stylesheets can be cached immutably by this test adapter',
+  );
   const fontResponse = await fontResponsePromise;
   assert.equal(fontResponse.status(), 200, 'the browser should fetch the CSS-referenced WOFF2 font');
   assert.equal(await fontResponse.headerValue('content-type'), 'font/woff2');
+  assert.equal(await fontResponse.headerValue('cache-control'), 'public, max-age=31536000, immutable');
   assert.equal(
     await noJsPage.evaluate(() => document.fonts.check('400 16px "IBM Plex Sans Variable"')),
     true,
@@ -151,9 +164,16 @@ test('initial documents are styled without JavaScript and never paint before del
   const imageResponse = await noJsContext.request.get(`${origin}/${imageFile}`);
   assert.equal(imageResponse.status(), 200, 'the browser context should be able to fetch the CSS-referenced hashed SVG');
   assert.match(imageResponse.headers()['content-type'] ?? '', /^image\/svg\+xml/);
+  assert.equal(imageResponse.headers()['cache-control'], 'public, max-age=31536000, immutable');
   const faviconResponse = await noJsContext.request.get(`${origin}/favicon.svg`);
   assert.equal(faviconResponse.status(), 200, 'the public favicon is copied to the build root');
   assert.match(faviconResponse.headers()['content-type'] ?? '', /^image\/svg\+xml/);
+  assert.equal(faviconResponse.headers()['cache-control'], 'no-cache', 'the unhashed public URL is revalidated');
+
+  const missingAsset = await noJsContext.request.get(`${origin}/assets/route-mark-not-a-real-hash.svg`);
+  assert.equal(missingAsset.status(), 404, 'a missing asset stays a real 404 instead of falling through to a page');
+  assert.match(missingAsset.headers()['content-type'] ?? '', /^text\/html/);
+  assert.equal(missingAsset.headers()['cache-control'], 'no-cache');
 
   const missingResponse = await noJsPage.goto(`${origin}/docs/not-generated/`, { waitUntil: 'load' });
   assert.equal(missingResponse?.status(), 404, 'a valid dynamic pattern without a generated static output must return 404');

@@ -42,6 +42,7 @@ export default function RootLayout({ children, metadata: pageMetadata, styleshee
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
         {pageMetadata.description && <meta name="description" content={pageMetadata.description} />}
         {pageMetadata.canonical && <link rel="canonical" href={pageMetadata.canonical} />}
         <title>{pageMetadata.title}</title>

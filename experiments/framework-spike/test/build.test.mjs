@@ -29,6 +29,7 @@ test('manifest build emits static, dynamic, and catch-all pages with nested layo
 
   assert.match(home, /<title>Home \| vjsRouter<\/title>/);
   assert.match(home, /<meta property="og:title" content="Home \| vjsRouter"\s*\/?\>/);
+  assert.match(home, /<link rel="icon" href="\/favicon\.svg" type="image\/svg\+xml"\s*\/?\>/);
   assert.match(docs, /Documentation home/);
   assert.match(docs, /Docs home/);
   assert.match(layouts, /Nested layouts/);
@@ -69,4 +70,11 @@ test('manifest build emits static, dynamic, and catch-all pages with nested layo
   const css = await readFile(path.join(outputDirectory, 'assets', cssFiles[0]), 'utf8');
   assert.match(css, /\.docs-frame/);
   assert.match(css, /@layer/);
+  assert.match(css, /--page-background/, 'the imported token stylesheet is included in the CSS graph');
+  assert.match(css, /route-mark-[\w-]+\.svg/, 'CSS image URLs are rewritten to a hashed emitted asset');
+  const routeMark = files.find((file) => /^route-mark-[\w-]+\.svg$/.test(file));
+  assert.ok(routeMark, 'Vite emits the referenced SVG next to the compiled stylesheet');
+  const publicIcon = await fileAt('favicon.svg');
+  assert.match(publicIcon, /<svg\b/, 'public assets are copied without joining the authored CSS bundle');
+  assert.equal(publicIcon, await readFile(path.join(projectRoot, 'public', 'favicon.svg'), 'utf8'), 'public assets are copied byte-for-byte');
 });

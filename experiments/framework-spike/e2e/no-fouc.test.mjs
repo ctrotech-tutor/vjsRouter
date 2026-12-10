@@ -12,6 +12,7 @@ const outputDirectory = path.join(projectRoot, 'dist');
 const contentTypes = new Map([
   ['.css', 'text/css; charset=utf-8'],
   ['.html', 'text/html; charset=utf-8'],
+  ['.svg', 'image/svg+xml'],
 ]);
 
 async function resolveStaticFile(target) {
@@ -113,6 +114,7 @@ test('initial documents are styled without JavaScript and never paint before del
   const noJsContext = await browser.newContext({ javaScriptEnabled: false });
   t.after(() => noJsContext.close());
   const noJsPage = await noJsContext.newPage();
+  const routeMarkResponse = noJsPage.waitForResponse((response) => response.url().includes('route-mark-'));
   for (const route of [
     '/',
     '/docs/',
@@ -132,6 +134,13 @@ test('initial documents are styled without JavaScript and never paint before del
     assert.ok(Number.parseFloat(style.heading) > 40, `${route} should use the authored CSS (got ${style.heading})`);
     assert.equal(style.background, 'rgb(243, 242, 233)', `${route} should apply the authored background color`);
   }
+
+  const imageResponse = await routeMarkResponse;
+  assert.equal(imageResponse.status(), 200, 'the browser should request the CSS-referenced hashed SVG');
+  assert.match(await imageResponse.headerValue('content-type') ?? '', /^image\/svg\+xml/);
+  const faviconResponse = await noJsContext.request.get(`${origin}/favicon.svg`);
+  assert.equal(faviconResponse.status(), 200, 'the public favicon is copied to the build root');
+  assert.match(await faviconResponse.headerValue('content-type') ?? '', /^image\/svg\+xml/);
 
   const missingResponse = await noJsPage.goto(`${origin}/docs/not-generated/`, { waitUntil: 'load' });
   assert.equal(missingResponse?.status(), 404, 'a valid dynamic pattern without a generated static output must return 404');

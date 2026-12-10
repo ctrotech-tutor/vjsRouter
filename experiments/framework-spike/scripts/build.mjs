@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, createServer } from 'vite';
-import { readStylesheets } from './framework/assets.mjs';
+import { assertNoPublicAssetCollisions, readStylesheets } from './framework/assets.mjs';
 import { renderRoutes } from './framework/render.mjs';
 import { discoverRouteManifest } from './framework/routes.mjs';
 import { withStagedOutput } from './framework/output-transaction.mjs';
@@ -23,6 +23,7 @@ async function main() {
       logLevel: 'warn',
       build: { outDir: stagingDirectory, emptyOutDir: true },
     });
+    await assertNoPublicAssetCollisions(path.join(projectRoot, 'public'), stagingDirectory);
     const vite = await createServer({
       configFile,
       root: projectRoot,

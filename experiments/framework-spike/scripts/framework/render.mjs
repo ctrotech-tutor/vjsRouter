@@ -11,6 +11,22 @@ function outputPath(outputDirectory, relativeOutput) {
   return target;
 }
 
+async function writeGeneratedHtml(outputDirectory, relativeOutput, html, source) {
+  const target = outputPath(outputDirectory, relativeOutput);
+  try {
+    await mkdir(path.dirname(target), { recursive: true });
+    await writeFile(target, html, { flag: 'wx' });
+  } catch (cause) {
+    if (['EEXIST', 'EISDIR', 'ENOTDIR'].includes(cause.code)) {
+      throw new Error(
+        `Cannot emit HTML for ${source} at \"${relativeOutput}\": the output path conflicts with an existing public asset or directory.`,
+        { cause },
+      );
+    }
+    throw cause;
+  }
+}
+
 export async function renderRoutes({ vite, manifest, stylesheets, outputDirectory, runtime }) {
   const React = (await import(runtime === 'preact' ? 'preact/compat' : 'react')).default;
   const renderToStaticMarkup = runtime === 'preact'
@@ -33,9 +49,7 @@ export async function renderRoutes({ vite, manifest, stylesheets, outputDirector
     }
     const document = React.createElement(layoutModules[0].default, { children: tree, metadata, stylesheets });
     const html = `<!doctype html>${renderToStaticMarkup(document)}\n`;
-    const target = outputPath(outputDirectory, route.output);
-    await mkdir(path.dirname(target), { recursive: true });
-    await writeFile(target, html, { flag: 'wx' });
+    await writeGeneratedHtml(outputDirectory, route.output, html, route.source);
   }
 
   if (manifest.notFound) {
@@ -49,7 +63,6 @@ export async function renderRoutes({ vite, manifest, stylesheets, outputDirector
     const tree = React.createElement(pageModule.default, {});
     const document = React.createElement(rootLayout.default, { children: tree, metadata, stylesheets });
     const html = `<!doctype html>${renderToStaticMarkup(document)}\n`;
-    const target = outputPath(outputDirectory, '404.html');
-    await writeFile(target, html, { flag: 'wx' });
+    await writeGeneratedHtml(outputDirectory, '404.html', html, source);
   }
 }

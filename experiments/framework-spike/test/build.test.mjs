@@ -11,8 +11,12 @@ async function htmlAt(...segments) {
   return readFile(path.join(outputDirectory, ...segments, 'index.html'), 'utf8');
 }
 
+async function fileAt(...segments) {
+  return readFile(path.join(outputDirectory, ...segments), 'utf8');
+}
+
 test('manifest build emits static, dynamic, and catch-all pages with nested layouts and head CSS', async () => {
-  const [home, docs, layouts, typescript, reference, routeGraph, staticOutput] = await Promise.all([
+  const [home, docs, layouts, typescript, reference, routeGraph, staticOutput, notFound] = await Promise.all([
     htmlAt(),
     htmlAt('docs'),
     htmlAt('docs', 'layouts'),
@@ -20,6 +24,7 @@ test('manifest build emits static, dynamic, and catch-all pages with nested layo
     htmlAt('docs', 'reference'),
     htmlAt('docs', 'reference', 'route-graph'),
     htmlAt('docs', 'reference', 'static-output'),
+    fileAt('404.html'),
   ]);
 
   assert.match(home, /<title>Home · vjsRouter app spike<\/title>/);
@@ -34,8 +39,11 @@ test('manifest build emits static, dynamic, and catch-all pages with nested layo
   assert.match(routeGraph, /Generated catch-all route: \/docs\/reference\/route-graph\//);
   assert.match(staticOutput, /Generated catch-all route: \/docs\/reference\/static-output\//);
   assert.match(routeGraph, /Docs home/, 'the captured docs layout is retained for a concrete catch-all path');
+  assert.match(notFound, /<title>Page not found · vjsRouter app spike<\/title>/);
+  assert.match(notFound, /<h1>This page isn’t here\.<\/h1>/);
+  assert.match(notFound, /site-shell/, 'the 404 document uses the root document layout');
 
-  for (const html of [home, docs, layouts, typescript, reference, routeGraph, staticOutput]) {
+  for (const html of [home, docs, layouts, typescript, reference, routeGraph, staticOutput, notFound]) {
     const headEnd = html.indexOf('</head>');
     const bodyStart = html.indexOf('<body>');
     const stylesheet = html.match(/<link rel="stylesheet" href="([^"]+\.css)"\s*\/?\>/);

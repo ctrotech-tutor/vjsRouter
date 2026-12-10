@@ -40,7 +40,8 @@ async function main() {
     }
   });
 
-  console.log(`Built ${manifest.staticRoutes.length} static routes and ${stylesheetCount} stylesheet(s) with ${runtime} to ${path.relative(projectRoot, outputDirectory)}/.`);
+  const notFoundOutput = manifest.notFound ? ' plus 404.html' : '';
+  console.log(`Built ${manifest.staticRoutes.length} static routes${notFoundOutput}, ${stylesheetCount} stylesheet(s) with ${runtime} to ${path.relative(projectRoot, outputDirectory)}/.`);
   for (const route of manifest.staticRoutes) {
     console.log(`  ${route.pathname}  ← ${route.source}`);
   }

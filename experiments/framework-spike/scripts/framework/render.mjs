@@ -33,4 +33,18 @@ export async function renderRoutes({ vite, manifest, stylesheets, outputDirector
     await mkdir(path.dirname(target), { recursive: true });
     await writeFile(target, html, { flag: 'wx' });
   }
+
+  if (manifest.notFound) {
+    const { pageModule } = manifest.notFound;
+    const metadata = typeof pageModule.generateMetadata === 'function'
+      ? await pageModule.generateMetadata({ params: {} })
+      : pageModule.metadata ?? {};
+    const title = typeof metadata.title === 'string' ? metadata.title : 'Not found · vjsRouter app spike';
+    const rootLayout = await vite.ssrLoadModule('/src/app/layout.tsx');
+    const tree = React.createElement(pageModule.default, {});
+    const document = React.createElement(rootLayout.default, { children: tree, title, stylesheets });
+    const html = `<!doctype html>${renderToStaticMarkup(document)}\n`;
+    const target = outputPath(outputDirectory, '404.html');
+    await writeFile(target, html, { flag: 'wx' });
+  }
 }

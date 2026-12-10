@@ -13,7 +13,7 @@ npx playwright install chromium  # one-time local prerequisite
 npm run test:browser
 ```
 
-The app tree contains a root route, nested docs and dynamic-segment layouts, `/docs/[slug]/`, and a non-empty `/docs/[...parts]/` catch-all generated from `generateStaticParams()`. Both builds emit seven directory-index HTML routes and a hashed CSS asset. Complete `<html>` documents are rendered for all routes; stylesheet links are placed in `<head>` in the initial response, not injected by browser JavaScript. The output includes no client JavaScript.
+The app tree contains a root route, nested docs and dynamic-segment layouts, `/docs/[slug]/`, and a non-empty `/docs/[...parts]/` catch-all generated from `generateStaticParams()`. Both builds emit seven directory-index route documents, an optional app-level `not-found.tsx` as `404.html`, and a hashed CSS asset. Complete `<html>` documents are rendered for all generated documents; stylesheet links are placed in `<head>` in the initial response, not injected by browser JavaScript. The output includes no client JavaScript.
 
 ## Route contract under test
 
@@ -22,6 +22,7 @@ The app tree contains a root route, nested docs and dynamic-segment layouts, `/d
 - Every dynamic route needs a finite `generateStaticParams()` list for static output. Catch-all values are non-empty arrays; generated path segments must be lower-case portable slugs. Traversal, separators, Windows device names, duplicate output paths, and unsafe request encodings fail.
 - Request-path normalization decodes each segment once, rejects encoded separators/dot traversal/malformed escapes, and preserves query/fragment data separately from route matching.
 - Optional catch-alls, base paths, aliases, and server-time dynamic resolution are not implemented in this experiment.
+- An optional root `not-found.tsx` is rendered with the root document layout to `404.html`. A static file alone does not guarantee an HTTP 404: the host must serve it for unknown paths with status 404. Host-specific routing/status adapters and nested not-found boundaries are outside this spike.
 
 ## Failure-safe output publication
 
@@ -39,7 +40,7 @@ This is an application-level recovery contract, not a claim of power-loss durabi
 
 ## Initial evidence
 
-On the Arena sandbox (Node 22.22.3), five alternating local builds per renderer of the current seven-route fixture took 0.392–0.556 seconds for React and 0.398–0.527 seconds for Preact. The medians were 0.420 seconds and 0.400 seconds respectively; the spread and tiny workload do not support a meaningful speed winner. Both produce the same seven routes, 5,283 total HTML bytes, and 1,159-byte CSS asset; generated HTML differs only in a charset attribute's casing. For static output, neither renderer ships browser JavaScript. React remains the leading candidate for ecosystem alignment with the Next-inspired direction; Preact remains a viable smaller-runtime candidate if hydration proves important. This is not a hydration or large-site comparison.
+On the Arena sandbox (Node 22.22.3), five alternating local builds per renderer of the seven-route fixture before adding the 404 artifact took 0.392–0.556 seconds for React and 0.398–0.527 seconds for Preact. The medians were 0.420 seconds and 0.400 seconds respectively; the spread and tiny workload do not support a meaningful speed winner. That earlier fixture produced 5,283 total HTML bytes and a 1,159-byte CSS asset; generated HTML differed only in a charset attribute's casing. The current build, including `404.html`, emits 5,846 total HTML bytes and the same 1,159-byte CSS asset for each renderer. Two consecutive current React builds produced identical file hashes. These are synthetic measurements, not scale claims. For static output, neither renderer ships browser JavaScript. React remains the leading candidate for ecosystem alignment with the Next-inspired direction; Preact remains a viable smaller-runtime candidate if hydration proves important. This is not a hydration or large-site comparison.
 
 These synthetic measurements are not scale claims or comparisons against Astro, Next, or Vite. They only show the pipeline is not obviously slow at this fixture size. `npm audit` reported zero vulnerabilities at the time of the spike.
 
@@ -47,4 +48,4 @@ The browser test at `e2e/no-fouc.test.mjs` disables JavaScript and checks author
 
 ## Deliberate limits
 
-No client hydration, browser router, server rendering, data fetching, error/loading boundaries, React Server Components, aliases, catch-all routes, base-path support, transactional output, or production-grade diagnostics. Preact is exercised through its React-compat alias, not as a separate public type/API contract. The route scanner and builder are intentionally small and unsuitable for publishing. A passing spike is evidence for a direction, not permission to copy this implementation into `src/`.
+No client hydration, browser router, server rendering, data fetching, loading boundaries, React Server Components, aliases, base-path support, host adapters for 404 status, nested not-found boundaries, or production-grade diagnostics. The app-level `404.html` is only a static artifact; an actual HTTP 404 depends on host configuration. Preact is exercised through its React-compat alias, not as a separate public type/API contract. The route scanner and builder are intentionally small and unsuitable for publishing. A passing spike is evidence for a direction, not permission to copy this implementation into `src/`.

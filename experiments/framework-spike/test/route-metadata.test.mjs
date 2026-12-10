@@ -38,10 +38,10 @@ test('route render mode defaults to static and serializes explicit route modes',
 });
 
 test('hybrid routes prerender declared params while retaining explicit fallback mode', async () => {
-  const manifest = await fixture("export const renderMode = 'hybrid'; export function generateStaticParams() { return [{ slug: 'popular' }]; } export default function Page() { return null; }");
+  const manifest = await fixture("export const renderMode = 'hybrid'; export function generateStaticParams() { return [{ slug: 'popular' }, { slug: 'pinned' }]; } export default function Page() { return null; }");
   const hybrid = manifest.routes.find((route) => route.pattern === '/docs/[slug]/');
   assert.equal(hybrid.renderMode, 'hybrid');
-  assert.deepEqual(manifest.staticRoutes.map(({ pathname }) => pathname), ['/', '/docs/popular/']);
+  assert.deepEqual(manifest.staticRoutes.map(({ pathname }) => pathname), ['/', '/docs/pinned/', '/docs/popular/']);
 });
 
 test('rejects unsupported render metadata and invalid SSR/hybrid route declarations', async () => {
@@ -60,6 +60,14 @@ test('rejects unsupported render metadata and invalid SSR/hybrid route declarati
   await assert.rejects(
     fixture("export const renderMode = 'hybrid'; export default function Page() { return null; }") ,
     /must export generateStaticParams\(\) for static or hybrid output/,
+  );
+  await assert.rejects(
+    fixture("export const renderMode = 'hybrid'; export function generateStaticParams() { return [{ slug: 'one' }]; } export const isNotFound = true; export default function Page() { return null; }") ,
+    /isNotFound must be a function when exported/,
+  );
+  await assert.rejects(
+    fixture("export function isNotFound() { return false; } export default function Page() { return null; }") ,
+    /isNotFound is only supported for routes with renderMode "ssr" or "hybrid"/,
   );
   await assert.rejects(
     fixture("export function generateStaticParams() { return [{ slug: 'one' }]; } export default function DynamicPage() { return null; }", "export const renderMode = 'ssr'; export default function Home() { return null; }") ,

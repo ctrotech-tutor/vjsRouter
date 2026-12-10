@@ -116,6 +116,24 @@ test('rejects traversal, encoded separators and malformed escapes without reachi
   assert.equal(renderCalls.length, 0);
 });
 
+test('serves the built app-level 404 when an SSR renderer returns null, and a plain 404 without one', async () => {
+  const fallbackRuntime = await startNodeRuntime({
+    manifest: runtimeManifestWithDynamicRoute(),
+    staticDirectory: output,
+    renderRoute: async () => null,
+    port: 0,
+    logger: { error() {} },
+  });
+  try {
+    const response = await fetch(`http://127.0.0.1:${fallbackRuntime.address.port}/docs/missing/`);
+    assert.equal(response.status, 404);
+    assert.match(response.headers.get('content-type'), /^text\/plain/);
+    assert.equal(await response.text(), 'Not found.\n');
+  } finally {
+    await fallbackRuntime.close();
+  }
+});
+
 test('returns 404 for unknown paths and for non-generated static dynamic routes', async () => {
   assert.equal((await request('/missing/')).status, 404);
   assert.equal((await request('/docs/')).status, 404);

@@ -132,6 +132,13 @@ export { manifest };
 export async function renderRoute({ route, params }) {
   const modules = serverRouteModules.get(route.source);
   if (!modules) throw new Error('No compiled SSR module is registered for ' + route.source);
+  if (typeof modules.pageModule.isNotFound === 'function') {
+    const notFound = await modules.pageModule.isNotFound({ params });
+    if (typeof notFound !== 'boolean') {
+      throw new TypeError(route.source + ': isNotFound({ params }) must resolve to a boolean.');
+    }
+    if (notFound) return null;
+  }
   const contributions = modules.layoutModules.map((module, index) => ({
     module,
     source: route.layouts[index],

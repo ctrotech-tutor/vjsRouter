@@ -28,7 +28,7 @@ test('built production server serves generated HTML, static assets, and real SSR
   const dynamic = manifest.routes.find((route) => route.pattern === '/docs/[slug]/');
   assert.equal(root.renderMode, 'static');
   assert.equal(dynamic.renderMode, 'hybrid');
-  assert.deepEqual(manifest.staticRoutes.map(({ pathname }) => pathname), ['/', '/docs/popular/']);
+  assert.deepEqual(manifest.staticRoutes.map(({ pathname }) => pathname), ['/', '/docs/pinned/', '/docs/popular/']);
 
   const runtime = await startNodeServer({ port: 0, logger: { error() {} } });
   try {
@@ -39,21 +39,44 @@ test('built production server serves generated HTML, static assets, and real SSR
     const prerendered = await request(runtime.address, '/docs/popular/');
     assert.equal(prerendered.status, 200);
     assert.match(prerendered.body, /<title>Guide popular \| SSR fixture<\/title>/);
+    assert.match(prerendered.body, /<meta name="description" content="Guide popular description"/);
     assert.match(prerendered.body, /Built SSR guide: (?:<!-- -->)?popular/);
+    const compiledRoute = manifest.routes.find((route) => route.pattern === '/docs/[slug]/');
+    const prerenderMetadata = (html) => ({
+      title: html.match(/<title>(.*?)<\/title>/)?.[1],
+      description: html.match(/<meta name="description" content="([^"]+)"/)?.[1],
+      stylesheets: [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((match) => match[1]),
+    });
+    const serverRenderedPopular = await renderRoute({ route: compiledRoute, params: { slug: 'popular' } });
+    assert.deepEqual(prerenderMetadata(serverRenderedPopular), prerenderMetadata(prerendered.body), 'the built and request renderers agree on metadata and stylesheet links for identical params');
+    const pinnedStatic = await request(runtime.address, '/docs/pinned/');
+    assert.equal(pinnedStatic.status, 200, 'a built path remains available even if the request-time guard would now choose not-found');
+    assert.match(pinnedStatic.body, /Built SSR guide: (?:<!-- -->)?pinned/);
 
     const ssr = await request(runtime.address, '/docs/a%20b/');
     assert.equal(ssr.status, 200);
     assert.match(ssr.headers['content-type'], /^text\/html/);
     assert.match(ssr.body, /<title>Guide a b \| SSR fixture<\/title>/);
+    assert.match(ssr.body, /<meta name="description" content="Guide a b description"/);
     assert.match(ssr.body, /Built SSR guide: (?:<!-- -->)?a b/);
-    const prebuiltStylesheet = prerendered.body.match(/<link rel="stylesheet" href="([^"]+\.css)"/);
-    const fallbackStylesheet = ssr.body.match(/<link rel="stylesheet" href="([^"]+\.css)"/);
-    assert.equal(fallbackStylesheet?.[1], prebuiltStylesheet?.[1], 'static and SSR paths link the same global stylesheet graph');
+    assert.deepEqual(prerenderMetadata(ssr.body).stylesheets, prerenderMetadata(prerendered.body).stylesheets, 'fallback rendering uses the same stylesheet graph');
 
     const escaped = await request(runtime.address, '/docs/%3Cscript%3E/');
     assert.equal(escaped.status, 200);
     assert.match(escaped.body, /Built SSR guide: (?:<!-- -->)?&lt;script&gt;/);
     assert.doesNotMatch(escaped.body, /<script>/);
+
+    const requestNotFound = await request(runtime.address, '/docs/unavailable/');
+    assert.equal(requestNotFound.status, 404);
+    assert.equal(requestNotFound.headers['content-type'], 'text/html; charset=utf-8');
+    assert.match(requestNotFound.body, /SSR fixture not found/);
+    assert.doesNotMatch(requestNotFound.body, /Built SSR guide/);
+    const headNotFound = await request(runtime.address, '/docs/unavailable/', 'HEAD');
+    assert.equal(headNotFound.status, 404);
+    assert.equal(headNotFound.body, '');
+    const invalidGuard = await request(runtime.address, '/docs/invalid-guard/');
+    assert.equal(invalidGuard.status, 500);
+    assert.equal(invalidGuard.body, 'Internal server error.\n');
 
     const redirect = await request(runtime.address, '/docs/a%20b?tab=one');
     assert.equal(redirect.status, 308);

@@ -56,11 +56,18 @@ async function visit({ vite, appDirectory, projectRoot, directory, rawSegments, 
       const hasRenderMode = Object.hasOwn(pageModule, 'renderMode');
       const renderMode = hasRenderMode ? pageModule.renderMode : 'static';
       const hasStaticParamGenerator = Object.hasOwn(pageModule, 'generateStaticParams');
+      const hasNotFoundGuard = Object.hasOwn(pageModule, 'isNotFound');
       if (!['static', 'ssr', 'hybrid'].includes(renderMode)) {
         throw new Error(`${source}: renderMode must be "static", "ssr", or "hybrid".`);
       }
       if (hasStaticParamGenerator && typeof pageModule.generateStaticParams !== 'function') {
         throw new Error(`${source}: generateStaticParams must be a function when exported.`);
+      }
+      if (hasNotFoundGuard && typeof pageModule.isNotFound !== 'function') {
+        throw new Error(`${source}: isNotFound must be a function when exported.`);
+      }
+      if (hasNotFoundGuard && renderMode === 'static') {
+        throw new Error(`${source}: isNotFound is only supported for routes with renderMode "ssr" or "hybrid".`);
       }
       if (renderMode !== 'static' && !dynamic) {
         throw new Error(`${source}: renderMode "${renderMode}" requires a dynamic route segment.`);

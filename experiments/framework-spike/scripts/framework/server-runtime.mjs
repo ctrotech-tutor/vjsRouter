@@ -238,7 +238,11 @@ export function startNodeRuntime({
           timeout.unref?.();
         }),
       ]);
-      if (typeof html !== 'string') throw new TypeError('SSR renderer must return an HTML string.');
+      if (html === null) {
+        await serveNotFound({ request, response, staticDirectory, notFoundFile, logger });
+        return;
+      }
+      if (typeof html !== 'string') throw new TypeError('SSR renderer must return an HTML string or null for not-found.');
       if (Buffer.byteLength(html) > MAX_RENDERED_HTML_BYTES) throw new Error('SSR output exceeded its size limit.');
       response.writeHead(200, {
         'content-type': 'text/html; charset=utf-8',

@@ -2826,6 +2826,7 @@ test('watcher converges to a quickly repaired edit without publishing transient 
   const updated = new Promise((resolve) => { resolveUpdate = resolve; });
   const watcher = await startSiteWatcher(root, {
     debounceMs: 80,
+    reconciliationIntervalMs: 1_000,
     onUpdate: (state) => {
       observedErrors.push(state.error);
       resolveUpdate();

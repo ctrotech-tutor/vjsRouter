@@ -1,7 +1,11 @@
-import { createElement } from 'react';
+import { createElement, type ComponentType } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { islands } from './islands';
 import type { IslandProps } from '../lib/island';
+
+type IslandName = keyof typeof islands;
+type LoadedIsland = { default: unknown };
+const islandModules = new Map<IslandName, Promise<LoadedIsland>>();
 
 function reportIslandError(container: HTMLElement, name: string, error: unknown, recovery = false) {
   container.dataset.vjsHydration = recovery ? 'recovered' : 'failed';
@@ -9,9 +13,18 @@ function reportIslandError(container: HTMLElement, name: string, error: unknown,
   console.error(`[vjsRouter] Client island "${name}" ${recovery ? 'recovered from a hydration mismatch' : 'could not hydrate'}: ${detail}`);
 }
 
+function loadIsland(name: IslandName) {
+  let pending = islandModules.get(name);
+  if (!pending) {
+    pending = islands[name]();
+    islandModules.set(name, pending);
+  }
+  return pending;
+}
+
 for (const container of document.querySelectorAll<HTMLElement>('[data-vjs-island]')) {
-  const name = container.dataset.vjsIsland as keyof typeof islands | undefined;
-  if (!name || !(name in islands)) {
+  const name = container.dataset.vjsIsland as IslandName | undefined;
+  if (!name || !Object.hasOwn(islands, name)) {
     reportIslandError(container, name ?? '', new Error('no component is registered for this name'));
     continue;
   }
@@ -28,12 +41,16 @@ for (const container of document.querySelectorAll<HTMLElement>('[data-vjs-island
     continue;
   }
 
-  try {
-    container.dataset.vjsHydration = 'started';
-    hydrateRoot(container, createElement(islands[name], props as never), {
-      onRecoverableError: (error) => reportIslandError(container, name, error, true),
-    });
-  } catch (error) {
-    reportIslandError(container, name, error);
-  }
+  void loadIsland(name).then(({ default: loadedComponent }) => {
+    if (!container.isConnected) return;
+    try {
+      const Component = loadedComponent as ComponentType<IslandProps>;
+      hydrateRoot(container, createElement(Component, props), {
+        onRecoverableError: (error) => reportIslandError(container, name, error, true),
+      });
+      container.dataset.vjsHydration = 'started';
+    } catch (error) {
+      reportIslandError(container, name, error);
+    }
+  }).catch((error) => reportIslandError(container, name, error));
 }

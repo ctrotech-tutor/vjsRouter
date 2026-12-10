@@ -142,7 +142,7 @@ test('initial documents are styled without JavaScript and never paint before del
     assert.equal(response?.status(), 200, `direct URL ${route} should load`);
     assert.equal(await response?.headerValue('cache-control'), 'no-cache', `${route} HTML should be revalidated rather than cached as immutable`);
     assert.equal(await noJsPage.locator('h1').count(), 1, `${route} should contain semantic page content without JavaScript`);
-    const requiredStylesheetCount = route === '/' ? 3 : ['/docs/', '/docs/layouts/', '/docs/typescript/'].includes(route) ? 2 : 1;
+    const requiredStylesheetCount = route === '/' ? 4 : ['/docs/', '/docs/layouts/', '/docs/typescript/'].includes(route) ? 2 : 1;
     assert.equal(await noJsPage.locator('link[rel="stylesheet"]').count(), requiredStylesheetCount, `${route} should load only global and applicable module CSS`);
     const style = await noJsPage.evaluate(() => ({
       heading: getComputedStyle(document.querySelector('h1')).fontSize,
@@ -152,6 +152,7 @@ test('initial documents are styled without JavaScript and never paint before del
     assert.equal(style.background, 'rgb(243, 242, 233)', `${route} should apply the authored background color`);
     if (route === '/') {
       assert.deepEqual(await noJsPage.locator('[data-testid="counter-value"]').allTextContents(), ['0', '4'], 'both island baselines are present without JavaScript');
+      assert.equal(await noJsPage.locator('[data-testid="status-value"]').textContent(), 'Build: online', 'the second island type is also server-rendered without JavaScript');
       const localWidth = await noJsPage.locator('main').evaluate((element) => getComputedStyle(element).maxWidth);
       assert.equal(localWidth, '960px', 'the home page CSS module is delivered and applied without JavaScript');
       if (process.env.VJS_TEST_CSS_FRAMEWORK) {
@@ -180,36 +181,93 @@ test('initial documents are styled without JavaScript and never paint before del
 
   const hydrationPage = await browser.newPage();
   const browserErrors = [];
+  const javascriptRequests = [];
   hydrationPage.on('pageerror', (error) => browserErrors.push(error.message));
   hydrationPage.on('console', (message) => {
     if (message.type() === 'error') browserErrors.push(message.text());
   });
-  const clientBundleResponse = hydrationPage.waitForResponse((response) => new URL(response.url()).pathname.endsWith('.js'));
+  hydrationPage.on('request', (request) => {
+    const pathname = new URL(request.url()).pathname;
+    if (pathname.endsWith('.js')) javascriptRequests.push(pathname);
+  });
+  const clientBundleResponse = hydrationPage.waitForResponse((response) => /\/entry-[\w-]+\.js$/.test(new URL(response.url()).pathname));
   const hydrationResponse = await hydrationPage.goto(`${origin}${appUrl('/')}`, { waitUntil: 'load' });
   assert.equal(hydrationResponse?.status(), 200);
+  await hydrationPage.waitForFunction(() => document.querySelectorAll('[data-vjs-hydration="started"]').length === 3);
   const hydratedValues = hydrationPage.locator('[data-testid="counter-value"]');
   assert.deepEqual(await hydratedValues.allTextContents(), ['0', '4'], 'hydration preserves independent server-rendered state for multiple islands');
   const clientBundle = await clientBundleResponse;
-  assert.equal(clientBundle.status(), 200, 'the route-local browser bundle is served successfully');
+  assert.equal(clientBundle.status(), 200, 'the route-local browser entry is served successfully');
   assert.match(await clientBundle.headerValue('content-type') ?? '', /(?:javascript|ecmascript)/i, 'the test adapter serves modules with a JavaScript MIME type');
-  await hydrationPage.locator('[data-vjs-island]').nth(0).getByRole('button', { name: 'Increment' }).click();
-  assert.deepEqual(await hydratedValues.allTextContents(), ['1', '4'], 'hydrated islands keep independent client state');
-  await hydrationPage.locator('[data-vjs-island]').nth(1).getByRole('button', { name: 'Increment' }).click();
-  assert.deepEqual(await hydratedValues.allTextContents(), ['1', '5'], 'each explicitly registered island remains interactive');
+  await hydrationPage.locator('[data-vjs-island="counter"]').nth(0).getByRole('button', { name: 'Increment' }).click();
+  assert.deepEqual(await hydratedValues.allTextContents(), ['1', '4'], 'hydrated counter instances keep independent client state');
+  await hydrationPage.locator('[data-vjs-island="counter"]').nth(1).getByRole('button', { name: 'Increment' }).click();
+  assert.deepEqual(await hydratedValues.allTextContents(), ['1', '5'], 'multiple same-type islands share their lazy component module');
+  await hydrationPage.getByRole('button', { name: 'Build: online' }).click();
+  assert.equal(await hydrationPage.locator('[data-testid="status-value"]').textContent(), 'Build: offline', 'a different island type hydrates from its own lazy chunk');
+  await hydrationPage.waitForFunction(() => performance.getEntriesByType('resource').some((entry) => /\/status-[\w-]+\.js$/.test(entry.name)));
+  assert.ok(javascriptRequests.some((url) => /\/entry-[\w-]+\.js$/.test(url)), 'the island page loads one bootstrap entry');
+  assert.equal(javascriptRequests.filter((url) => /\/counter-[\w-]+\.js$/.test(url)).length, 1, 'two counter instances fetch a single counter chunk');
+  assert.equal(javascriptRequests.filter((url) => /\/status-[\w-]+\.js$/.test(url)).length, 1, 'the status island downloads one type-specific chunk');
   assert.deepEqual(browserErrors, [], 'correct hydration should not produce browser errors or recoverable markup mismatches');
   await hydrationPage.close();
+
+  const singleTypePage = await browser.newPage();
+  const singleTypeJavaScript = [];
+  singleTypePage.on('request', (request) => {
+    const pathname = new URL(request.url()).pathname;
+    if (pathname.endsWith('.js')) singleTypeJavaScript.push(pathname);
+  });
+  await singleTypePage.route(`${origin}${appUrl('/')}`, async (route) => {
+    const document = await readFile(path.join(outputDirectory, 'index.html'), 'utf8');
+    const counterOnly = document.replace(/<div data-vjs-island="status"[^>]*>[\s\S]*?<\/div>/, '');
+    assert.notEqual(counterOnly, document, 'the fixture removes the other island type from this response');
+    await route.fulfill({ contentType: 'text/html; charset=utf-8', body: counterOnly });
+  });
+  await singleTypePage.goto(`${origin}${appUrl('/')}`, { waitUntil: 'load' });
+  await singleTypePage.waitForFunction(() => document.querySelectorAll('[data-vjs-island="counter"][data-vjs-hydration="started"]').length === 2);
+  await singleTypePage.locator('[data-vjs-island="counter"]').first().getByRole('button', { name: 'Increment' }).click();
+  assert.equal(await singleTypePage.locator('[data-testid="counter-value"]').first().textContent(), '1');
+  assert.ok(singleTypeJavaScript.some((url) => url.includes('/entry-')), 'the bounded island bootstrap still loads');
+  assert.ok(singleTypeJavaScript.some((url) => url.includes('/counter-')), 'the used island type chunk loads');
+  assert.ok(!singleTypeJavaScript.some((url) => url.includes('/status-')), 'a registered but unused island type is not downloaded');
+  await singleTypePage.close();
+
+  const staticRoutePage = await browser.newPage();
+  const staticRouteJavaScript = [];
+  staticRoutePage.on('request', (request) => {
+    if (new URL(request.url()).pathname.endsWith('.js')) staticRouteJavaScript.push(request.url());
+  });
+  await staticRoutePage.goto(`${origin}${appUrl('/docs/')}`, { waitUntil: 'load' });
+  assert.equal(await staticRoutePage.locator('script[type="module"]').count(), 0, 'a route without island markers has no client bootstrap script');
+  assert.deepEqual(staticRouteJavaScript, [], 'route-local output does not download client chunks on non-island routes');
+  await staticRoutePage.close();
+
+  const chunkFailurePage = await browser.newPage();
+  const chunkFailureErrors = [];
+  chunkFailurePage.on('console', (message) => {
+    if (message.type() === 'error' && message.text().startsWith('[vjsRouter]')) chunkFailureErrors.push(message.text());
+  });
+  await chunkFailurePage.route(/\/assets\/status-[\w-]+\.js$/, (route) => route.abort());
+  await chunkFailurePage.goto(`${origin}${appUrl('/')}`, { waitUntil: 'load' });
+  await chunkFailurePage.waitForFunction(() => document.querySelector('[data-vjs-island="status"][data-vjs-hydration="failed"]'));
+  await chunkFailurePage.waitForFunction(() => document.querySelectorAll('[data-vjs-island="counter"][data-vjs-hydration="started"]').length === 2);
+  await chunkFailurePage.locator('[data-vjs-island="counter"]').first().getByRole('button', { name: 'Increment' }).click();
+  assert.equal(await chunkFailurePage.locator('[data-testid="counter-value"]').first().textContent(), '1', 'a failed lazy component does not block sibling island types');
+  assert.equal(chunkFailureErrors.length, 1, 'a failed component chunk is reported once for its isolated island');
+  await chunkFailurePage.close();
 
   const isolatedPage = await browser.newPage();
   const isolatedErrors = [];
   isolatedPage.on('console', (message) => { if (message.type() === 'error') isolatedErrors.push(message.text()); });
   await isolatedPage.route(`${origin}${appUrl('/')}`, async (route) => {
     const document = await readFile(path.join(outputDirectory, 'index.html'), 'utf8');
-    await route.fulfill({ contentType: 'text/html; charset=utf-8', body: document.replace('data-vjs-island="counter"', 'data-vjs-island="unknown"') });
+    await route.fulfill({ contentType: 'text/html; charset=utf-8', body: document.replace('data-vjs-island="counter"', 'data-vjs-island="toString"') });
   });
   await isolatedPage.goto(`${origin}${appUrl('/')}`, { waitUntil: 'load' });
   await isolatedPage.waitForFunction(() => document.querySelectorAll('[data-vjs-island="counter"][data-vjs-hydration="started"]').length === 1);
   assert.deepEqual(await isolatedPage.locator('[data-testid="counter-value"]').allTextContents(), ['0', '4']);
-  assert.equal(await isolatedPage.locator('[data-vjs-island="unknown"]').getAttribute('data-vjs-hydration'), 'failed');
+  assert.equal(await isolatedPage.locator('[data-vjs-island="toString"]').getAttribute('data-vjs-hydration'), 'failed');
   assert.equal(await isolatedPage.locator('[data-vjs-island="counter"]').first().getAttribute('data-vjs-hydration'), 'started', 'an invalid island must not prevent later valid islands from hydrating');
   assert.equal(isolatedErrors.length, 1, 'the invalid island failure is surfaced once and isolated to its wrapper');
   await isolatedPage.close();

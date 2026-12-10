@@ -2,10 +2,12 @@ import styles from './home.module.css';
 import { appPath } from '../lib/app-path';
 import { defineIsland } from '../lib/island';
 import Counter from '../client/counter';
+import Status from '../client/status';
 
 export const metadata = { title: 'Home' };
 
 const CounterIsland = defineIsland('counter', Counter);
+const StatusIsland = defineIsland('status', Status);
 
 export default function HomePage() {
   return (
@@ -18,6 +20,7 @@ export default function HomePage() {
         <p>The counter is rendered in the page HTML; JavaScript adds button interaction.</p>
         <CounterIsland initialCount={0} label="Demo count" />
         <CounterIsland initialCount={4} label="Second count" />
+        <StatusIsland label="Build" initialOnline={true} />
       </section>
       <nav aria-label="Main navigation">
         <a href={appPath('/docs/')}>Documentation section</a>

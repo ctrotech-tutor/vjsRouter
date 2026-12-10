@@ -64,7 +64,7 @@ export function collectCssModulesForSources(vite, sources, projectRoot) {
   return normalizeCssModuleFiles(cssFiles, projectRoot);
 }
 
-/** Remove CSS-only shims; retain CSS-module code required by client-side components. */
+/** Remove JavaScript entry shims from the separate CSS-only build; client mappings are compiled separately. */
 export async function removeCssModuleShims(outputDirectory) {
   const manifestPath = path.join(outputDirectory, '.vite', 'manifest.json');
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
@@ -76,8 +76,6 @@ export async function removeCssModuleShims(outputDirectory) {
     if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
       throw new Error(`Vite CSS-module shim escapes the build output: ${entry.file}`);
     }
-    const contents = await readFile(target, 'utf8');
-    if (contents.trim() !== '') continue;
     await unlink(target);
     delete entry.file;
     changed = true;

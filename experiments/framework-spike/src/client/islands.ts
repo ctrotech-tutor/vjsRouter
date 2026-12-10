@@ -1,6 +1,5 @@
-import Counter from './counter';
-
-/** Explicit client registry; names must match defineIsland() in server-rendered route modules. */
+/** Explicit lazy client registry; SSR components are imported by routes, not this browser map. */
 export const islands = {
-  counter: Counter,
+  counter: () => import('./counter'),
+  status: () => import('./status'),
 } as const;

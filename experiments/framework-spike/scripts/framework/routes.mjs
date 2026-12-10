@@ -87,8 +87,9 @@ export async function discoverRouteManifest(vite, appDirectory, projectRoot) {
   if (!definitions.some((route) => route.segments.length === 0)) {
     throw new Error('The app tree must contain src/app/page.tsx.');
   }
-  if (!definitions.every((route) => route.layouts[0] === 'src/app/layout.tsx')) {
-    throw new Error('Every route must inherit the root src/app/layout.tsx.');
+  const rootLayoutSource = sourcePath(projectRoot, path.join(appDirectory, 'layout.tsx'));
+  if (!definitions.every((route) => route.layouts[0] === rootLayoutSource)) {
+    throw new Error(`Every route must inherit the app root layout ${rootLayoutSource}.`);
   }
   return { ...createRouteManifest(definitions), notFound: specialFiles.notFound ?? null };
 }

@@ -57,7 +57,7 @@ test('manifest build emits static, dynamic, and catch-all pages with nested layo
   assert.match(notFound, /site-shell/, 'the 404 document uses the root document layout');
 
   for (const [html, expectedStylesheetCount] of [
-    [home, 3], [docs, 2], [layouts, 2], [typescript, 2], [reference, 1], [routeGraph, 1], [staticOutput, 1], [notFound, 1],
+    [home, 4], [docs, 2], [layouts, 2], [typescript, 2], [reference, 1], [routeGraph, 1], [staticOutput, 1], [notFound, 1],
   ]) {
     const headEnd = html.indexOf('</head>');
     const bodyStart = html.indexOf('<body>');
@@ -70,7 +70,9 @@ test('manifest build emits static, dynamic, and catch-all pages with nested layo
       assert.match(html, /data-vjs-island="counter" data-vjs-props="\{&quot;initialCount&quot;:0,&quot;label&quot;:&quot;Demo count&quot;\}"/, 'the island props are JSON-serialized into escaped data attributes');
       assert.match(html, /data-vjs-island="counter" data-vjs-props="\{&quot;initialCount&quot;:4,&quot;label&quot;:&quot;Second count&quot;\}"/, 'each island gets its own escaped JSON props');
       assert.equal((html.match(/data-vjs-island="counter"/g) ?? []).length, 2, 'multiple instances share a single route entry');
+      assert.match(html, /data-vjs-island="status" data-vjs-props="\{&quot;label&quot;:&quot;Build&quot;,&quot;initialOnline&quot;:true\}"/, 'a second island type is serialized independently');
       assert.match(html, /Demo count(?:<!-- -->)?:/, 'the island is server-rendered into the initial document');
+      assert.match(html, /Build(?:<!-- -->)?:\s*(?:<!-- -->)?online/, 'the second island type is server-rendered too');
     } else {
       assert.doesNotMatch(html, /<script\b/i, 'routes without islands do not load the browser bundle');
     }
@@ -90,10 +92,12 @@ test('manifest build emits static, dynamic, and catch-all pages with nested layo
   const files = await readdir(path.join(outputDirectory, 'assets'));
   assert.ok(!files.some((file) => file.endsWith('.map')), 'Vite does not emit source maps in this static output slice');
   const cssFiles = files.filter((file) => file.endsWith('.css'));
-  assert.equal(cssFiles.length, 5, 'Vite emits one global stylesheet and one scoped bundle per module');
+  assert.equal(cssFiles.length, 6, 'Vite emits one global stylesheet and one scoped bundle per module');
   assert.ok(files.some((file) => /^entry-[\w-]+\.js$/.test(file)), 'the explicit island entry is bundled as a hashed browser asset');
-  assert.ok(!files.some((file) => /\.module\.css\.js$/.test(file)), 'empty CSS-module entry shims are removed');
-  assert.ok(cssFiles.every((file) => /^(site|home|docs|guide|counter)-[\w-]+\.css$/.test(file)), 'each stylesheet has a content-hashed output name');
+  assert.ok(files.some((file) => /^counter-[\w-]+\.js$/.test(file)), 'the counter component is a lazy browser chunk');
+  assert.ok(files.some((file) => /^status-[\w-]+\.js$/.test(file)), 'the second island type is a separate lazy browser chunk');
+  assert.ok(!files.some((file) => /\.module\.css\.js$/.test(file)), 'CSS-only module shims are removed from the browser output');
+  assert.ok(cssFiles.every((file) => /^(site|home|docs|guide|counter|status)-[\w-]+\.css$/.test(file)), 'each stylesheet has a content-hashed output name');
   const css = (await Promise.all(cssFiles.map((file) => readFile(path.join(outputDirectory, 'assets', file), 'utf8')))).join('\n');
   assert.match(css, /\.docs-frame/);
   assert.match(css, /@layer/);

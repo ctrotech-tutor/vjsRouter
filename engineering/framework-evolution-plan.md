@@ -219,6 +219,8 @@ Generate route parameter types from the same manifest where feasible. A typed li
 - A representative content site builds as normal files, serves direct deep links, returns true 404s, and works with JavaScript disabled.
 - Builds are deterministic and preserve previous output on failure.
 
+**Current incremental evidence (dependent on Phase 1 route-graph PR #56):** the isolated build now generates React/Preact static assets and all route HTML in a sibling staging directory, acquires an exclusive per-output lock, and promotes only after rendering succeeds. Failure injection verifies that render errors preserve the old tree, promotion errors roll back, and a failed rollback retains the old backup, staged output, and recovery lock with their paths in the diagnostic. File and symlink outputs are rejected. The experiment does not claim power-loss durability or cross-filesystem guarantees. This is an internal prototype boundary, not a public build API; the cross-platform CI gate remains outstanding.
+
 ### Phase 3 — CSS and asset graph
 
 **Work**
@@ -275,4 +277,4 @@ Only after phases 1–5 are stable, evaluate route-level hybrid output, forms/ac
 
 ## Immediate next action
 
-Finish **Phase 1 as a focused PR** in `experiments/framework-spike/`: run the new manifest and seven-route browser tests on the dedicated Node/Chromium workflow, then review any failures before merging. The route graph now has deterministic static/dynamic/catch-all resolution, portable generated slug checks, collision rejection, and serialization tests. Keep the existing `src/pages` CLI unchanged. Once the PR passes, Phase 2 should move the proven static app model behind deliberate production interfaces and failure-safe build output; do not add hydration or Node SSR yet.
+The route-graph increment is proposed in PR #56 and has successful route/browser jobs, but its macOS Node 22 job failed in an existing watcher-reconciliation test; GitHub currently does not permit rerunning that workflow. This working branch carries the route-graph commit as a dependency and starts one narrow Phase 2 proof: failure-safe staging and publication of static output. Before treating the phase as complete, run this transaction suite across the supported OS/Node matrix, then define and test 404 response/output behavior and metadata inheritance as separate increments. Keep `src/pages` unchanged; do not add hydration or Node SSR.

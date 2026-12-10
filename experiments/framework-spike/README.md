@@ -23,6 +23,12 @@ The app tree contains a root route, nested docs and dynamic-segment layouts, `/d
 - Request-path normalization decodes each segment once, rejects encoded separators/dot traversal/malformed escapes, and preserves query/fragment data separately from route matching.
 - Optional catch-alls, base paths, aliases, and server-time dynamic resolution are not implemented in this experiment.
 
+## Failure-safe output publication
+
+Each build writes Vite assets and rendered route HTML into a unique sibling staging directory while the previous `dist/` remains untouched. A per-output exclusive lock prevents two builds from publishing to the same directory concurrently. Publication uses same-filesystem renames; if promotion fails after moving an existing output aside, the builder attempts to restore it. If both promotion and rollback fail, the error names the preserved backup and staging paths and leaves a recovery lock in place rather than deleting the only recoverable copies. Output paths that are files or symlinks are rejected. A successful promotion removes the previous output only after the new tree is live.
+
+This is an application-level recovery contract, not a claim of power-loss durability or identical atomic-rename behavior on every filesystem. A killed process may leave a lock, staging directory, or backup; inspect the lock's recorded PID and the named recovery paths before manual cleanup. Do not delete a backup required by a reported rollback failure.
+
 ## Questions this spike tests
 
 - Can Vite load TSX modules for a small static renderer without us writing a compiler or bundler?

@@ -138,9 +138,9 @@ test('initial documents are styled without JavaScript and never paint before del
     getComputedStyle(element, '::before').backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1],
   );
   assert.ok(imageUrl?.includes('route-mark-'), 'the authored CSS should reference the content-hashed SVG');
-  const imageResponse = await noJsPage.goto(imageUrl, { waitUntil: 'load' });
-  assert.equal(imageResponse?.status(), 200, 'the browser should be able to load the CSS-referenced hashed SVG');
-  assert.match(await imageResponse?.headerValue('content-type') ?? '', /^image\/svg\+xml/);
+  const imageResponse = await noJsContext.request.get(imageUrl);
+  assert.equal(imageResponse.status(), 200, 'the browser context should be able to fetch the CSS-referenced hashed SVG');
+  assert.match(await imageResponse.headerValue('content-type') ?? '', /^image\/svg\+xml/);
   const faviconResponse = await noJsContext.request.get(`${origin}/favicon.svg`);
   assert.equal(faviconResponse.status(), 200, 'the public favicon is copied to the build root');
   assert.match(await faviconResponse.headerValue('content-type') ?? '', /^image\/svg\+xml/);

@@ -10,6 +10,7 @@ export default defineConfig({
   build: {
     outDir: path.join(projectRoot, 'dist'),
     emptyOutDir: true,
+    assetsInlineLimit: 0,
     manifest: true,
     rollupOptions: {
       input: path.join(projectRoot, 'src/app/site.css'),

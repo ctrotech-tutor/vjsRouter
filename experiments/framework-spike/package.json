@@ -6,10 +6,11 @@
     "node": ">=22.18.0"
   },
   "scripts": {
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && node scripts/check-app.mjs",
     "build": "node scripts/build.mjs",
     "build:preact": "node scripts/build.mjs --preact",
-    "test": "npm run build && node --test test/build.test.mjs",
+    "preview": "node scripts/preview-static.mjs",
+    "test": "npm run check && npm run build && node --test test/build-output.test.mjs test/build.test.mjs test/manifest-build.test.mjs test/metadata.test.mjs test/route-graph.test.mjs test/routes.test.mjs test/static-server.test.mjs && node scripts/verify-deterministic-build.mjs",
     "test:preact": "node scripts/verify-preact.mjs",
     "test:browser": "npm run build && node --test e2e/no-fouc.test.mjs"
   },

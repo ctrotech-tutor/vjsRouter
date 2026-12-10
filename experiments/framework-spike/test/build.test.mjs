@@ -66,6 +66,7 @@ test('manifest build emits static, dynamic, and catch-all pages with nested layo
   }
 
   const files = await readdir(path.join(outputDirectory, 'assets'));
+  assert.ok(!files.some((file) => file.endsWith('.map')), 'Vite does not emit source maps in this static output slice');
   const cssFiles = files.filter((file) => file.endsWith('.css'));
   assert.equal(cssFiles.length, 1, 'the stylesheet is emitted once as a cacheable asset');
   const css = await readFile(path.join(outputDirectory, 'assets', cssFiles[0]), 'utf8');

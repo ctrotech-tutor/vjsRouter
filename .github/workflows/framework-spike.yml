@@ -48,7 +48,17 @@ jobs:
       - run: npm audit
       - name: Install Chromium and system dependencies
         run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - name: Run browser tests with actionable failure details
+        shell: bash
+        run: |
+          set +e
+          npm run test:browser 2>&1 | tee "$RUNNER_TEMP/spike-browser.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            detail="$(tail -n 40 "$RUNNER_TEMP/spike-browser.log" | tr '\n' ' ' | sed 's/%/%25/g' | cut -c1-6000)"
+            echo "::error title=Framework spike browser test failure::$detail"
+          fi
+          exit "$status"
 
   output-transaction:
     name: Output transaction · ${{ matrix.os }} · Node ${{ matrix.node }}

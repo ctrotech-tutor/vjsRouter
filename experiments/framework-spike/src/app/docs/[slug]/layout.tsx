@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import styles from './guide.module.css';
 
 export const metadata = {
   titleTemplate: '%s | Guide',
@@ -6,5 +7,5 @@ export const metadata = {
 };
 
 export default function GuideLayout({ children }: { children: ReactNode }) {
-  return <article className="guide-frame" data-route-layout="guide">{children}</article>;
+  return <article className={styles.guideFrame} data-route-layout="guide">{children}</article>;
 }

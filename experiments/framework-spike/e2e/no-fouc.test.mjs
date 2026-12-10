@@ -133,6 +133,8 @@ test('initial documents are styled without JavaScript and never paint before del
     assert.equal(response?.status(), 200, `direct URL ${route} should load`);
     assert.equal(await response?.headerValue('cache-control'), 'no-cache', `${route} HTML should be revalidated rather than cached as immutable`);
     assert.equal(await noJsPage.locator('h1').count(), 1, `${route} should contain semantic page content without JavaScript`);
+    const requiredStylesheetCount = ['/', '/docs/', '/docs/layouts/', '/docs/typescript/'].includes(route) ? 2 : 1;
+    assert.equal(await noJsPage.locator('link[rel="stylesheet"]').count(), requiredStylesheetCount, `${route} should load only global and applicable module CSS`);
     const style = await noJsPage.evaluate(() => ({
       heading: getComputedStyle(document.querySelector('h1')).fontSize,
       background: getComputedStyle(document.documentElement).backgroundColor,
@@ -146,6 +148,10 @@ test('initial documents are styled without JavaScript and never paint before del
     if (route === '/docs/') {
       const localBorder = await noJsPage.locator('h1 + p').evaluate((element) => getComputedStyle(element).borderInlineStartWidth);
       assert.equal(localBorder, '4px', 'the docs CSS module is delivered and applied without JavaScript');
+    }
+    if (route === '/docs/layouts/') {
+      const layoutBorder = await noJsPage.locator('article[data-route-layout="guide"]').evaluate((element) => getComputedStyle(element).borderInlineStartWidth);
+      assert.equal(layoutBorder, '4px', 'nested layout CSS is inherited by generated child routes without JavaScript');
     }
   }
 

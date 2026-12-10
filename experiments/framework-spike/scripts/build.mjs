@@ -4,6 +4,7 @@ import { build, createServer } from 'vite';
 import {
   assertNoPublicAssetCollisions,
   collectCssModuleFiles,
+  collectCssModulesForSources,
   readStylesheets,
   removeCssModuleShims,
 } from './framework/assets.mjs';
@@ -16,6 +17,16 @@ const appDirectory = path.join(projectRoot, 'src', 'app');
 const runtime = process.argv.includes('--preact') ? 'preact' : 'react';
 const outputDirectory = path.join(projectRoot, runtime === 'preact' ? 'dist-preact' : 'dist');
 const configFile = path.join(projectRoot, runtime === 'preact' ? 'vite.preact.config.ts' : 'vite.config.ts');
+
+function stylesheetsForSources(vite, sources, stylesheetAssets) {
+  const moduleFiles = collectCssModulesForSources(vite, sources, projectRoot);
+  const moduleStyles = moduleFiles.flatMap((source) => {
+    const output = stylesheetAssets.modules.get(source);
+    if (!output?.length) throw new Error(`CSS module ${source} has no emitted stylesheet in the Vite manifest.`);
+    return output;
+  });
+  return [...new Set([...stylesheetAssets.global, ...moduleStyles])];
+}
 
 async function main() {
   let manifest;
@@ -48,9 +59,27 @@ async function main() {
       });
       await removeCssModuleShims(stagingDirectory);
       await assertNoPublicAssetCollisions(path.join(projectRoot, 'public'), stagingDirectory);
-      const stylesheets = await readStylesheets(stagingDirectory);
-      stylesheetCount = stylesheets.length;
-      await renderRoutes({ vite, manifest, stylesheets, outputDirectory: stagingDirectory, runtime });
+      const stylesheetAssets = await readStylesheets(stagingDirectory);
+      const stylesheetsByOutput = new Map(manifest.staticRoutes.map((route) => [
+        route.output,
+        stylesheetsForSources(vite, [...route.definition.layouts, route.source], stylesheetAssets),
+      ]));
+      const notFoundStylesheets = manifest.notFound
+        ? stylesheetsForSources(vite, ['src/app/layout.tsx', manifest.notFound.source], stylesheetAssets)
+        : stylesheetAssets.global;
+      stylesheetCount = new Set([
+        ...stylesheetAssets.global,
+        ...[...stylesheetAssets.modules.values()].flat(),
+      ]).size;
+      await renderRoutes({
+        vite,
+        manifest,
+        stylesheets: stylesheetAssets.global,
+        stylesheetsForRoute: (route) => stylesheetsByOutput.get(route.output) ?? stylesheetAssets.global,
+        notFoundStylesheets,
+        outputDirectory: stagingDirectory,
+        runtime,
+      });
     } finally {
       await vite.close();
     }

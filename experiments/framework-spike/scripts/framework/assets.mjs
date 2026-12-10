@@ -23,12 +23,7 @@ async function listPublicFiles(directory, relativeDirectory = '') {
   return files;
 }
 
-export function collectCssModuleFiles(vite, projectRoot) {
-  const files = new Set();
-  for (const id of vite.moduleGraph.idToModuleMap.keys()) {
-    const file = id.split('?')[0];
-    if (file.endsWith('.module.css')) files.add(path.resolve(file));
-  }
+function normalizeCssModuleFiles(files, projectRoot) {
   return [...files].sort((left, right) => left < right ? -1 : left > right ? 1 : 0).map((file) => {
     const relative = path.relative(projectRoot, file);
     if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
@@ -36,6 +31,37 @@ export function collectCssModuleFiles(vite, projectRoot) {
     }
     return relative.split(path.sep).join('/');
   });
+}
+
+export function collectCssModuleFiles(vite, projectRoot) {
+  const files = new Set();
+  for (const id of vite.moduleGraph.idToModuleMap.keys()) {
+    const file = id.split('?')[0];
+    if (file.endsWith('.module.css')) files.add(path.resolve(file));
+  }
+  return normalizeCssModuleFiles(files, projectRoot);
+}
+
+export function collectCssModulesForSources(vite, sources, projectRoot) {
+  const modules = new Set();
+  const cssFiles = new Set();
+  const pending = [];
+  for (const source of sources) {
+    const id = path.join(projectRoot, ...source.split('/'));
+    const module = vite.moduleGraph.getModuleById(id);
+    if (!module) throw new Error(`Vite module graph is missing route/layout source ${source}.`);
+    pending.push(module);
+  }
+
+  while (pending.length > 0) {
+    const module = pending.pop();
+    if (modules.has(module)) continue;
+    modules.add(module);
+    const file = path.resolve(module.id.split('?')[0]);
+    if (file.endsWith('.module.css')) cssFiles.add(file);
+    for (const dependency of module.importedModules) pending.push(dependency);
+  }
+  return normalizeCssModuleFiles(cssFiles, projectRoot);
 }
 
 /** Remove Vite's empty JS entry shims; this static experiment emits CSS, not client code. */
@@ -101,10 +127,14 @@ export async function readStylesheets(outputDirectory) {
   if (!entry?.file || !entry.file.endsWith('.css')) {
     throw new Error('Vite manifest does not contain the built CSS entry src/app/site.css.');
   }
-  const files = new Set();
-  for (const item of Object.values(manifest)) {
-    if (item.file?.endsWith('.css')) files.add(item.file);
-    for (const stylesheet of item.css ?? []) files.add(stylesheet);
+  const modules = new Map();
+  for (const [key, item] of Object.entries(manifest)) {
+    if (!key.endsWith('.module.css')) continue;
+    const outputFiles = (item.css ?? []).map((file) => `/${file.split(path.sep).join('/')}`);
+    modules.set(item.src ?? key, outputFiles);
   }
-  return [...files].sort().map((file) => `/${file.split(path.sep).join('/')}`);
+  return {
+    global: [`/${entry.file.split(path.sep).join('/')}`],
+    modules,
+  };
 }

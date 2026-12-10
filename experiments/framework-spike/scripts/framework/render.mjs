@@ -27,7 +27,15 @@ async function writeGeneratedHtml(outputDirectory, relativeOutput, html, source)
   }
 }
 
-export async function renderRoutes({ vite, manifest, stylesheets, outputDirectory, runtime }) {
+export async function renderRoutes({
+  vite,
+  manifest,
+  stylesheets,
+  stylesheetsForRoute,
+  notFoundStylesheets,
+  outputDirectory,
+  runtime,
+}) {
   const React = (await import(runtime === 'preact' ? 'preact/compat' : 'react')).default;
   const renderToStaticMarkup = runtime === 'preact'
     ? (await import('preact-render-to-string')).default
@@ -47,7 +55,8 @@ export async function renderRoutes({ vite, manifest, stylesheets, outputDirector
     for (const layout of layoutModules.slice(1).reverse()) {
       tree = React.createElement(layout.default, { children: tree });
     }
-    const document = React.createElement(layoutModules[0].default, { children: tree, metadata, stylesheets });
+    const routeStylesheets = stylesheetsForRoute?.(route) ?? stylesheets;
+    const document = React.createElement(layoutModules[0].default, { children: tree, metadata, stylesheets: routeStylesheets });
     const html = `<!doctype html>${renderToStaticMarkup(document)}\n`;
     await writeGeneratedHtml(outputDirectory, route.output, html, route.source);
   }
@@ -61,7 +70,7 @@ export async function renderRoutes({ vite, manifest, stylesheets, outputDirector
       { module: pageModule, source, kind: 'page' },
     ]);
     const tree = React.createElement(pageModule.default, {});
-    const document = React.createElement(rootLayout.default, { children: tree, metadata, stylesheets });
+    const document = React.createElement(rootLayout.default, { children: tree, metadata, stylesheets: notFoundStylesheets ?? stylesheets });
     const html = `<!doctype html>${renderToStaticMarkup(document)}\n`;
     await writeGeneratedHtml(outputDirectory, '404.html', html, source);
   }

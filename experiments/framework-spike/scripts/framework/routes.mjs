@@ -53,16 +53,31 @@ async function visit({ vite, appDirectory, projectRoot, directory, rawSegments, 
       const segments = parseRouteSegments(rawSegments, source);
       const pageModule = await vite.ssrLoadModule(`/${source}`);
       const dynamic = segments.some((segment) => segment.kind !== 'static');
+      const hasRenderMode = Object.hasOwn(pageModule, 'renderMode');
+      const renderMode = hasRenderMode ? pageModule.renderMode : 'static';
+      const hasStaticParamGenerator = Object.hasOwn(pageModule, 'generateStaticParams');
+      if (!['static', 'ssr'].includes(renderMode)) {
+        throw new Error(`${source}: renderMode must be "static" or "ssr".`);
+      }
+      if (hasStaticParamGenerator && typeof pageModule.generateStaticParams !== 'function') {
+        throw new Error(`${source}: generateStaticParams must be a function when exported.`);
+      }
       let staticParams = [{}];
-      if (dynamic) {
-        if (typeof pageModule.generateStaticParams !== 'function') {
-          throw new Error(`${source} has dynamic segments and must export generateStaticParams() for static output.`);
+      if (renderMode === 'ssr') {
+        if (!dynamic) throw new Error(`${source}: renderMode "ssr" requires a dynamic route segment.`);
+        if (hasStaticParamGenerator) {
+          throw new Error(`${source}: SSR-only routes cannot export generateStaticParams(); hybrid rendering is deferred.`);
+        }
+        staticParams = [];
+      } else if (dynamic) {
+        if (!hasStaticParamGenerator) {
+          throw new Error(`${source} has dynamic segments and must export generateStaticParams() for static output, or opt into renderMode "ssr".`);
         }
         staticParams = await pageModule.generateStaticParams();
         if (!Array.isArray(staticParams) || staticParams.length === 0) {
           throw new Error(`${source} generateStaticParams() must return a non-empty array.`);
         }
-      } else if (typeof pageModule.generateStaticParams === 'function') {
+      } else if (hasStaticParamGenerator) {
         throw new Error(`${source} exports generateStaticParams() but has no dynamic route segments.`);
       }
       definitions.push({
@@ -72,6 +87,7 @@ async function visit({ vite, appDirectory, projectRoot, directory, rawSegments, 
         layouts: localLayouts,
         pageModule,
         staticParams,
+        renderMode,
       });
       continue;
     }

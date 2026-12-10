@@ -204,6 +204,16 @@ test('rejects unsafe manifest output paths before opening a listener', async () 
   }]);
   manifest.staticRoutes[0].output = '../outside.html';
   assert.throws(() => startNodeRuntime({ manifest, staticDirectory: output, port: 0 }), /output path outside the static directory/);
+
+  const badAssetManifest = createRouteManifest([{
+    pattern: '/',
+    source: 'src/app/page.tsx',
+    segments: [],
+    layouts: [],
+    staticParams: [{}],
+  }]);
+  badAssetManifest.staticAssets = [{ pathname: '/x.css', output: 'x.css', contentType: 'text/css\r\nX-Injected: yes' }];
+  assert.throws(() => startNodeRuntime({ manifest: badAssetManifest, staticDirectory: output, port: 0 }), /unsafe asset content type/);
 });
 
 function runtimeManifestWithDynamicRoute() {

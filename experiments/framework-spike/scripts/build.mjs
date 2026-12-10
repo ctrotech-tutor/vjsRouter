@@ -14,6 +14,7 @@ import { normalizeBasePath } from './framework/base-path.mjs';
 import { assertBrowserBundle, emitClientBundle } from './framework/client-assets.mjs';
 import { discoverRouteManifest } from './framework/routes.mjs';
 import { withStagedOutput } from './framework/output-transaction.mjs';
+import { buildNodeServerBundle } from './framework/server-bundle.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const runtime = process.argv.includes('--preact') ? 'preact' : 'react';
@@ -21,7 +22,7 @@ const fixtureOption = process.argv.find((argument) => argument.startsWith('--fix
 const fixtureIndex = process.argv.indexOf('--fixture');
 const fixture = fixtureOption?.slice('--fixture='.length)
   ?? (fixtureIndex >= 0 ? process.argv[fixtureIndex + 1] : '');
-if (fixture && fixture !== 'no-islands') throw new Error(`Unsupported fixture "${fixture}".`);
+if (fixture && !['no-islands', 'ssr'].includes(fixture)) throw new Error(`Unsupported fixture "${fixture}".`);
 const basePathOption = process.argv.find((argument) => argument.startsWith('--base-path='));
 const basePathIndex = process.argv.indexOf('--base-path');
 if (basePathIndex >= 0 && (!process.argv[basePathIndex + 1] || process.argv[basePathIndex + 1].startsWith('--'))) {
@@ -38,7 +39,7 @@ const supportedFrameworks = new Set(['none', 'tailwind', 'bootstrap', 'bootstrap
 if (!supportedFrameworks.has(cssFramework)) {
   throw new Error(`Unsupported CSS framework "${cssFramework}". Choose none, tailwind, bootstrap, or bootstrap-cdn.`);
 }
-const outputName = fixture ? 'dist-no-islands' : runtime === 'preact' ? 'dist-preact' : 'dist';
+const outputName = fixture === 'no-islands' ? 'dist-no-islands' : fixture === 'ssr' ? 'dist-ssr' : runtime === 'preact' ? 'dist-preact' : 'dist';
 const outputSuffixes = [
   ...(fixture ? [] : cssFramework === 'none' ? [] : [cssFramework]),
   ...(basePath.segments.length === 0 ? [] : ['basepath']),
@@ -49,7 +50,7 @@ const appDirectory = fixture
   ? path.join(projectRoot, 'test', 'fixtures', fixture, 'src', 'app')
   : path.join(projectRoot, 'src', 'app');
 const globalStylesheetSource = fixture
-  ? 'test/fixtures/no-islands/src/app/site.css'
+  ? `test/fixtures/${fixture}/src/app/site.css`
   : cssFramework === 'none' || cssFramework === 'bootstrap-cdn'
     ? 'src/app/site.css'
     : `src/styles/framework-${cssFramework}.css`;
@@ -83,6 +84,9 @@ async function main() {
     });
     try {
       manifest = await discoverRouteManifest(vite, appDirectory, projectRoot);
+      if (manifest.routes.some((route) => route.renderMode === 'ssr') && basePath.basePath) {
+        throw new Error('Server-rendered routes currently require the root base path; use --base-path only with static builds.');
+      }
       const clientRegistryModule = await vite.ssrLoadModule('/src/client/islands.ts');
       const islandRuntime = await vite.ssrLoadModule('/src/lib/island.tsx');
       const registeredIslandNames = Object.keys(clientRegistryModule.islands ?? {}).sort();
@@ -161,6 +165,22 @@ async function main() {
         outputDirectory: buildOutputDirectory,
         clientEntry: browserAssets?.scriptUrl,
       });
+      const ssrRoutes = manifest.routes.filter((route) => route.renderMode === 'ssr');
+      if (ssrRoutes.length > 0) {
+        const routeStylesheets = new Map(ssrRoutes.map((route) => [
+          route.source,
+          stylesheetsForSources(vite, [...route.layouts, route.source], stylesheetAssets, externalStylesheets),
+        ]));
+        const serverBundle = await buildNodeServerBundle({
+          configFile,
+          projectRoot,
+          stagingDirectory,
+          outputDirectory: buildOutputDirectory,
+          manifest,
+          routeStylesheets,
+        });
+        console.log(`Server bundle: ${path.relative(projectRoot, serverBundle.serverDirectory)}/ (${serverBundle.staticAssetCount} static asset(s)).`);
+      }
       if (browserAssets) {
         const sizes = browserAssets.chunks.map((chunk) => `${path.basename(chunk.file)} ${chunk.raw} B/${chunk.gzip} B gzip`).join(', ');
         console.log(`Client chunks: ${sizes}; aggregate ${browserAssets.totals.raw} B raw / ${browserAssets.totals.gzip} B gzip / ${browserAssets.totals.brotli} B Brotli.`);

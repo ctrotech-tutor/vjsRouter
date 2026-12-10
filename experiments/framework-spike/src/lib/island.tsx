@@ -7,6 +7,7 @@ export interface IslandRuntimeState {
   entry?: string;
   registeredNames: readonly string[];
   names: Set<string>;
+  serverOnly?: boolean;
 }
 
 const IslandRuntimeContext = createContext<IslandRuntimeState | null>(null);
@@ -17,7 +18,7 @@ export function IslandRuntimeProvider({ state, children }: { state: IslandRuntim
 
 export function IslandRuntimeScripts() {
   const state = useContext(IslandRuntimeContext);
-  if (!state || state.names.size === 0) return null;
+  if (!state || state.names.size === 0 || state.serverOnly) return null;
   const unknown = [...state.names].filter((name) => !state.registeredNames.includes(name));
   if (unknown.length > 0) throw new Error(`Client island(s) missing from the browser registry: ${unknown.join(', ')}.`);
   if (!state.entry) throw new Error('A page renders client islands, but no browser entry was built.');

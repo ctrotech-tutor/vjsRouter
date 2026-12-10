@@ -3,7 +3,7 @@ import { access, realpath } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { resolveRoute } from './route-graph.mjs';
+import { normalizeRequestPath, resolveRoute } from './route-graph.mjs';
 
 const MAX_TARGET_BYTES = 8 * 1024;
 const MAX_HEADERS_BYTES = 16 * 1024;
@@ -33,6 +33,67 @@ function outputFile(root, relativeOutput) {
   return target;
 }
 
+function validateAssetEntry(entry) {
+  if (!entry || typeof entry.pathname !== 'string' || typeof entry.output !== 'string' || typeof entry.contentType !== 'string') {
+    throw new TypeError('The production route manifest contains a malformed static asset entry.');
+  }
+  if (!entry.pathname.startsWith('/') || entry.pathname.startsWith('//') || entry.pathname.endsWith('/')) {
+    throw new Error(`The production route manifest contains an unsafe asset URL: ${entry.pathname}`);
+  }
+  if (!/^[a-z0-9.+-]+\/[a-z0-9.+-]+(?:; charset=[a-z0-9-]+)?$/i.test(entry.contentType)) {
+    throw new Error(`The production route manifest contains an unsafe asset content type for ${entry.pathname}.`);
+  }
+  const normalized = normalizeRequestPath(entry.pathname);
+  const canonical = normalized.segments.length === 0
+    ? '/'
+    : `/${normalized.segments.map(encodeURIComponent).join('/')}`;
+  if (canonical !== entry.pathname || /[?#]/.test(entry.pathname)) {
+    throw new Error(`The production route manifest contains a non-canonical asset URL: ${entry.pathname}`);
+  }
+}
+
+async function serveArtifact({ request, response, staticDirectory, file, contentType, logger, label, statusCode = 200 }) {
+  try {
+    await access(file, constants.R_OK);
+    const [realRoot, realFile] = await Promise.all([realpath(staticDirectory), realpath(file)]);
+    const realRelative = path.relative(realRoot, realFile);
+    if (realRelative === '..' || realRelative.startsWith(`..${path.sep}`) || path.isAbsolute(realRelative)) {
+      throw new Error(`${label} resolves outside the configured build directory.`);
+    }
+    response.writeHead(statusCode, {
+      'content-type': contentType,
+      'x-content-type-options': 'nosniff',
+      'cache-control': 'no-store',
+    });
+    if (request.method === 'HEAD') response.end();
+    else createReadStream(realFile).on('error', (error) => {
+      logger.error?.(`${label} read failed.`, error);
+      if (!response.headersSent) sendText(response, 500, 'Internal server error.\n', {}, request.method);
+      else response.destroy();
+    }).pipe(response);
+  } catch (error) {
+    logger.error?.(`${label} is missing or unreadable.`, error);
+    sendText(response, 500, 'Internal server error.\n', {}, request.method);
+  }
+}
+
+async function serveNotFound({ request, response, staticDirectory, notFoundFile, logger }) {
+  if (!notFoundFile) {
+    sendText(response, 404, 'Not found.\n', {}, request.method);
+    return;
+  }
+  await serveArtifact({
+    request,
+    response,
+    staticDirectory,
+    file: notFoundFile,
+    contentType: 'text/html; charset=utf-8',
+    logger,
+    label: 'Built not-found page',
+    statusCode: 404,
+  });
+}
+
 /**
  * Start the isolated Node SSR experiment against a compiler-produced route manifest.
  * Only routes explicitly marked renderMode="ssr" may execute at request time.
@@ -60,6 +121,15 @@ export function startNodeRuntime({
     `${entry.source}\n${entry.pathname}`,
     outputFile(staticDirectory, entry.output),
   ]));
+  const notFoundFile = manifest.notFound?.output
+    ? outputFile(staticDirectory, manifest.notFound.output)
+    : null;
+  const staticAssets = new Map();
+  for (const entry of manifest.staticAssets ?? []) {
+    validateAssetEntry(entry);
+    if (staticAssets.has(entry.pathname)) throw new Error(`Duplicate production asset URL: ${entry.pathname}`);
+    staticAssets.set(entry.pathname, { ...entry, file: outputFile(staticDirectory, entry.output) });
+  }
 
   let activeSsr = 0;
   const server = http.createServer({ maxHeaderSize: MAX_HEADERS_BYTES }, async (request, response) => {
@@ -78,6 +148,37 @@ export function startNodeRuntime({
       return;
     }
 
+    let normalized;
+    try {
+      normalized = normalizeRequestPath(target);
+    } catch {
+      sendText(response, 400, 'Bad request path.\n', {}, request.method);
+      return;
+    }
+
+    const assetPath = normalized.segments.length === 0
+      ? '/'
+      : `/${normalized.segments.map(encodeURIComponent).join('/')}`;
+    const asset = staticAssets.get(assetPath);
+    if (asset) {
+      const rawPath = target.split(/[?#]/, 1)[0];
+      if (rawPath !== assetPath) {
+        response.writeHead(308, { location: `${assetPath}${normalized.search}`, 'cache-control': 'no-store' });
+        response.end();
+        return;
+      }
+      await serveArtifact({
+        request,
+        response,
+        staticDirectory,
+        file: asset.file,
+        contentType: asset.contentType,
+        logger,
+        label: `Built asset ${asset.pathname}`,
+      });
+      return;
+    }
+
     let resolved;
     try {
       resolved = resolveRoute(manifest, target);
@@ -85,45 +186,38 @@ export function startNodeRuntime({
       sendText(response, 400, 'Bad request path.\n', {}, request.method);
       return;
     }
-    if (resolved.needsRedirect) {
+    if (resolved.kind === 'page' && resolved.needsRedirect) {
       response.writeHead(308, { location: `${resolved.pathname}${resolved.search}`, 'cache-control': 'no-store' });
       response.end();
       return;
     }
     if (resolved.kind === 'not-found') {
-      sendText(response, 404, 'Not found.\n', {}, request.method);
+      const rawPath = target.split(/[?#]/, 1)[0];
+      if (rawPath !== resolved.pathname) {
+        response.writeHead(308, { location: `${resolved.pathname}${resolved.search}`, 'cache-control': 'no-store' });
+        response.end();
+        return;
+      }
+      await serveNotFound({ request, response, staticDirectory, notFoundFile, logger });
       return;
     }
 
     const staticFile = staticFiles.get(`${resolved.route.source}\n${resolved.pathname}`);
     if (staticFile) {
-      try {
-        await access(staticFile, constants.R_OK);
-        const [realRoot, realFile] = await Promise.all([realpath(staticDirectory), realpath(staticFile)]);
-        const realRelative = path.relative(realRoot, realFile);
-        if (realRelative === '..' || realRelative.startsWith(`..${path.sep}`) || path.isAbsolute(realRelative)) {
-          throw new Error('Static artifact resolves outside the configured build directory.');
-        }
-        response.writeHead(200, {
-          'content-type': 'text/html; charset=utf-8',
-          'x-content-type-options': 'nosniff',
-          'cache-control': 'no-store',
-        });
-        if (request.method === 'HEAD') response.end();
-        else createReadStream(realFile).on('error', (error) => {
-          logger.error?.('Static artifact read failed.', error);
-          if (!response.headersSent) sendText(response, 500, 'Internal server error.\n', {}, request.method);
-          else response.destroy();
-        }).pipe(response);
-      } catch (error) {
-        logger.error?.('Built static route artifact is missing or unreadable.', error);
-        sendText(response, 500, 'Internal server error.\n', {}, request.method);
-      }
+      await serveArtifact({
+        request,
+        response,
+        staticDirectory,
+        file: staticFile,
+        contentType: 'text/html; charset=utf-8',
+        logger,
+        label: `Built route ${resolved.route.pattern}`,
+      });
       return;
     }
 
     if (resolved.route.renderMode !== 'ssr') {
-      sendText(response, 404, 'Not found.\n', {}, request.method);
+      await serveNotFound({ request, response, staticDirectory, notFoundFile, logger });
       return;
     }
 

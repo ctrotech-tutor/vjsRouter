@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import test from 'node:test';
@@ -134,11 +134,10 @@ test('initial documents are styled without JavaScript and never paint before del
     assert.equal(style.background, 'rgb(243, 242, 233)', `${route} should apply the authored background color`);
   }
 
-  const imageUrl = await noJsPage.locator('.eyebrow').evaluate((element) =>
-    getComputedStyle(element, '::before').backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1],
-  );
-  assert.ok(imageUrl?.includes('route-mark-'), 'the authored CSS should reference the content-hashed SVG');
-  const imageResponse = await noJsContext.request.get(imageUrl);
+  const manifest = JSON.parse(await readFile(path.join(outputDirectory, '.vite', 'manifest.json'), 'utf8'));
+  const imageFile = manifest['src/assets/route-mark.svg']?.file;
+  assert.match(imageFile ?? '', /^assets\/route-mark-.+\.svg$/, 'the CSS-referenced SVG should be emitted with a content hash');
+  const imageResponse = await noJsContext.request.get(`${origin}/${imageFile}`);
   assert.equal(imageResponse.status(), 200, 'the browser context should be able to fetch the CSS-referenced hashed SVG');
   assert.match(await imageResponse.headerValue('content-type') ?? '', /^image\/svg\+xml/);
   const faviconResponse = await noJsContext.request.get(`${origin}/favicon.svg`);

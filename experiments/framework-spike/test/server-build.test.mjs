@@ -38,6 +38,7 @@ test('built production server serves generated HTML, static assets, and real SSR
 
     const prerendered = await request(runtime.address, '/docs/popular/');
     assert.equal(prerendered.status, 200);
+    assert.equal(prerendered.headers['cache-control'], 'no-store');
     assert.match(prerendered.body, /<title>Guide popular \| SSR fixture<\/title>/);
     assert.match(prerendered.body, /<meta name="description" content="Guide popular description"/);
     assert.match(prerendered.body, /Built SSR guide: (?:<!-- -->)?popular/);
@@ -55,6 +56,7 @@ test('built production server serves generated HTML, static assets, and real SSR
 
     const ssr = await request(runtime.address, '/docs/a%20b/');
     assert.equal(ssr.status, 200);
+    assert.equal(ssr.headers['cache-control'], 'no-store');
     assert.match(ssr.headers['content-type'], /^text\/html/);
     assert.match(ssr.body, /<title>Guide a b \| SSR fixture<\/title>/);
     assert.match(ssr.body, /<meta name="description" content="Guide a b description"/);

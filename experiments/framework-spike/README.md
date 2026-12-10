@@ -121,6 +121,40 @@ The browser test at `e2e/no-fouc.test.mjs` disables JavaScript to check authored
 
 The runtime module's lower-level contract tests remain in `test/server-runtime.test.mjs`; compiler-to-server artifact integration and real start-command behavior are covered separately by `test/server-build.test.mjs` and `test/server-start.test.mjs`. Those tests invoke the emitted server modules and verify generated HTML, CSS assets, request-time metadata/rendering, HTML escaping, canonical redirects, generated 404 responses, missing-artifact failure, and graceful SIGTERM shutdown. Static output is separately asserted to have no server directory. This integration stays test-fixture-only and makes no production-host compatibility claim.
 
+## Streaming feasibility evaluation (not a runtime feature)
+
+Candidate story for assessment: an SSR report route has a useful page shell and summary while an optional, slow detail section loads. `test/streaming-evaluation.test.mjs` confirms React's `renderToPipeableStream` can send the shell and Suspense fallback before that section resolves, then append the completed content.
+
+The probe also exercises failure timing. A shell error arrives before any bytes are committed and can still map to a conventional HTTP error. A suspended-segment error or abort after shell output instead leaves the fallback in the body and appends React client-recovery markup; the response status is already committed and cannot be replaced with a clean HTTP 500. Completion therefore depends on the browser running React's inline reveal/recovery script. Without JavaScript, the fallback remains; strict CSP can block that script unless a nonce is applied and propagated (or policy is relaxed). This prototype has neither a CSP/nonce contract nor a user requirement allowing JavaScript-dependent SSR content, so the early-shell gain is not yet acceptable as an app-runtime behavior.
+
+A production-grade stream path would need byte counting while chunks flow, bounded backpressure, abort on client disconnect, deadlines for render and transfer, and an explicit policy for post-shell failures. Observability should distinguish time-to-shell, completion, bytes sent, client aborts, and errors after headers. Static-only output must remain unchanged; static generation must wait for required Suspense content rather than publish fallback-only documents. Node streaming is not evidence for any host adapter. React's reveal/recovery markup is implementation behavior, so adoption also needs an explicit supported React version range and upgrade tests proving behavior under each dependency update.
+
+**Decision:** evaluate, but do not integrate streaming into `startNodeRuntime` yet. Revisit only with a validated route story, CSP/nonce and no-JavaScript expectations, resource/transfer limits, failure observability, a deployment target, and a React upgrade policy.
+
+## Forms/actions feasibility evaluation (not a runtime feature)
+
+The bounded candidate is a no-JavaScript contact form with server-side validation and a confirmation response. This is a hypothesis for evaluation, not a confirmed user requirement. A static-first project can already author a native HTML form targeting a separately operated endpoint; a framework-owned action would require a real first-party backend use case. The current Node runtime intentionally permits only GET/HEAD and rejects request bodies, while static-only output remains Node-free. See [`FORM-ACTIONS-EVALUATION.md`](./FORM-ACTIONS-EVALUATION.md) for the threat model, static/deployment boundary, observability and upgrade requirements.
+
+**Decision:** do not add server actions or mutation handling now. Revisit only with a confirmed first-party endpoint and backend ownership; evaluate a narrow native-form endpoint before any generalized action/RPC protocol.
+
+## Caching/revalidation feasibility evaluation (not a runtime feature)
+
+The candidate is repeated traffic to a public SSR event page whose data changes periodically. This is hypothetical; there is no request/data API or freshness requirement today. The runtime currently sends `Cache-Control: no-store` for both generated HTML and SSR HTML; generated hybrid paths remain authoritative and bypass request-time `isNotFound`. See [`CACHE-REVALIDATION-EVALUATION.md`](./CACHE-REVALIDATION-EVALUATION.md) for the distinction between HTTP caching and internal render/data caching, the privacy/key/staleness/resource threat model, and deployment/observability/upgrade requirements.
+
+**Decision:** do not add caching or revalidation now. Keep `no-store` and static-file authority; revisit only with a concrete public-data freshness target and deployment topology.
+
+## Image-processing feasibility evaluation (not a build feature)
+
+The bounded candidate is a static article hero that needs responsive widths and modern-format variants, with native browser selection and a source fallback. A temporary Sharp 0.35.6 probe over one existing 1600×900 PNG showed promising selected-file sizes but substantial AVIF quality/effort build-time trade-offs; it did not establish perceived quality, representative-site gains, or cross-platform behavior. No dependency or output change was made. See [`IMAGE-PROCESSING-EVALUATION.md`](./IMAGE-PROCESSING-EVALUATION.md) for the measurements, parser threat model, static deployment design, diagnostics, and upgrade gate.
+
+**Decision:** do not add image processing yet. Revisit only with a confirmed image-heavy story and representative assets; keep any first implementation build-time-only and host-neutral.
+
+## Route-handler feasibility evaluation (not a runtime feature)
+
+The candidate is a GET-only JSON catalog endpoint for a separate client. It is hypothetical; build-time JSON files may serve the same need with no server. The app scanner currently has no route-handler convention, and the Node runtime returns HTML for page renders while rejecting unsupported methods and bodies. See [`ROUTE-HANDLERS-EVALUATION.md`](./ROUTE-HANDLERS-EVALUATION.md) for the API contract, security boundaries, static/deployment story, and operational gates.
+
+**Decision:** do not add route handlers now. Revisit only with a confirmed request-time data source and owner; start with one bounded GET-only JSON route in explicitly enabled Node mode.
+
 ## Deliberate limits
 
 No browser router/client navigation, request data API, loading boundaries, React Server Components, aliases, production host adapters, nested not-found boundaries, custom response status/headers, streaming, caching/revalidation, or production-grade diagnostics. SSR-only routes cannot export `generateStaticParams()`; hybrid routes use finite static params plus an SSR fallback. Server mode requires the root base path, and server-rendered routes cannot render client islands. Request-time rendering is compiled into an isolated experimental server artifact, not a supported framework feature. Hydration remains a narrow two-type fixture (counter and status), not a general client-component API. Preact is exercised through its React-compat alias, not as a separate public type/API contract. The route scanner and builder are intentionally small and unsuitable for publishing. A passing spike is evidence for a direction, not permission to copy this implementation into `src/`.

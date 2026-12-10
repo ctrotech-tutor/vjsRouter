@@ -59,20 +59,32 @@ test('manifest build emits static, dynamic, and catch-all pages with nested layo
   for (const html of [home, docs, layouts, typescript, reference, routeGraph, staticOutput, notFound]) {
     const headEnd = html.indexOf('</head>');
     const bodyStart = html.indexOf('<body>');
-    const stylesheet = html.match(/<link rel="stylesheet" href="([^"]+\.css)"\s*\/?\>/);
-    assert.ok(stylesheet, 'required styles are linked in initial HTML');
-    assert.ok(html.indexOf(stylesheet[0]) < headEnd && headEnd < bodyStart, 'stylesheet link is in the initial head before body content');
+    const stylesheets = [...html.matchAll(/<link rel="stylesheet" href="([^"]+\.css)"\s*\/?\>/g)];
+    assert.equal(stylesheets.length, 3, 'global and discovered CSS-module bundles are linked in initial HTML');
+    assert.ok(stylesheets.every((stylesheet) => html.indexOf(stylesheet[0]) < headEnd && headEnd < bodyStart), 'all stylesheets are in the initial head before body content');
     assert.doesNotMatch(html, /<script\b/i, 'the static HTML needs no browser JavaScript for rendering or styling');
   }
 
   const files = await readdir(path.join(outputDirectory, 'assets'));
   assert.ok(!files.some((file) => file.endsWith('.map')), 'Vite does not emit source maps in this static output slice');
   const cssFiles = files.filter((file) => file.endsWith('.css'));
-  assert.equal(cssFiles.length, 1, 'the stylesheet is emitted once as a cacheable asset');
-  const css = await readFile(path.join(outputDirectory, 'assets', cssFiles[0]), 'utf8');
+  assert.equal(cssFiles.length, 3, 'Vite emits one global stylesheet and two scoped module bundles');
+  assert.ok(!files.some((file) => file.endsWith('.js')), 'empty CSS-module entry shims are removed; this slice ships no JavaScript');
+  assert.ok(cssFiles.every((file) => /^(site|home|docs)-[\w-]+\.css$/.test(file)), 'each stylesheet has a content-hashed output name');
+  const css = (await Promise.all(cssFiles.map((file) => readFile(path.join(outputDirectory, 'assets', file), 'utf8')))).join('\n');
   assert.match(css, /\.docs-frame/);
   assert.match(css, /@layer/);
   assert.match(css, /--page-background/, 'the imported token stylesheet is included in the CSS graph');
+  const localClasses = [...new Set([home, docs].flatMap((html) =>
+    [...html.matchAll(/class="([^"]+)"/g)].flatMap((match) => match[1].split(/\s+/)),
+  ))].filter((className) => className.startsWith('_'));
+  assert.ok(localClasses.length >= 6, 'server-rendered HTML uses generated local classes from both CSS modules');
+  for (const className of localClasses) assert.ok(css.includes(`.${className}`), `${className} is present in emitted CSS`);
+  const homeTitleClass = [...home.matchAll(/class="([^"]+)"/g)].map((match) => match[1]).find((value) => value.startsWith('_title_'));
+  const docsTitleClass = [...docs.matchAll(/class="([^"]+)"/g)].map((match) => match[1]).find((value) => value.startsWith('_title_'));
+  assert.ok(homeTitleClass && docsTitleClass);
+  assert.notEqual(homeTitleClass, docsTitleClass, 'identical local names in separate files are isolated');
+  assert.doesNotMatch(css, /\.(?:home|title|description|summary)\b/, 'module-local names are not emitted as global selectors');
   assert.match(css, /route-mark-[\w-]+\.svg/, 'CSS image URLs are rewritten to a hashed emitted asset');
   const routeMark = files.find((file) => /^route-mark-[\w-]+\.svg$/.test(file));
   assert.ok(routeMark, 'Vite emits the referenced SVG next to the compiled stylesheet');

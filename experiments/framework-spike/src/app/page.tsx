@@ -1,13 +1,13 @@
-import type { ReactNode } from 'react';
+import styles from './home.module.css';
 
 export const metadata = { title: 'Home' };
 
 export default function HomePage() {
   return (
-    <main>
-      <p className="eyebrow">A static-first framework spike</p>
-      <h1>One route graph, complete HTML.</h1>
-      <p>This page is authored in TSX, rendered at build time, and usable without browser JavaScript.</p>
+    <main className={styles.home}>
+      <p className={styles.eyebrow}>A static-first framework spike</p>
+      <h1 className={styles.title}>One route graph, complete HTML.</h1>
+      <p className={styles.description}>This page is authored in TSX, rendered at build time, and usable without browser JavaScript.</p>
       <nav aria-label="Main navigation">
         <a href="/docs/">Documentation section</a>
         <a href="/docs/layouts/">Nested dynamic route</a>

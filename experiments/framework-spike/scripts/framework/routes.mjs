@@ -75,7 +75,7 @@ async function visit({ vite, appDirectory, projectRoot, directory, rawSegments, 
       });
       continue;
     }
-    if (entry.name === 'layout.tsx' || (rawSegments.length === 0 && entry.name === 'site.css')) continue;
+    if (entry.name === 'layout.tsx' || entry.name.endsWith('.module.css') || (rawSegments.length === 0 && entry.name === 'site.css')) continue;
     throw new Error(`Unsupported file in app tree: ${source}`);
   }
 }

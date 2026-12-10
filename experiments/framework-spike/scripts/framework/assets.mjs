@@ -1,4 +1,4 @@
-import { readFile, readdir } from 'node:fs/promises';
+import { readFile, readdir, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 async function listPublicFiles(directory, relativeDirectory = '') {
@@ -21,6 +21,44 @@ async function listPublicFiles(directory, relativeDirectory = '') {
     }
   }
   return files;
+}
+
+export function collectCssModuleFiles(vite, projectRoot) {
+  const files = new Set();
+  for (const id of vite.moduleGraph.idToModuleMap.keys()) {
+    const file = id.split('?')[0];
+    if (file.endsWith('.module.css')) files.add(path.resolve(file));
+  }
+  return [...files].sort((left, right) => left < right ? -1 : left > right ? 1 : 0).map((file) => {
+    const relative = path.relative(projectRoot, file);
+    if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+      throw new Error(`CSS module is outside the project root: ${file}`);
+    }
+    return relative.split(path.sep).join('/');
+  });
+}
+
+/** Remove Vite's empty JS entry shims; this static experiment emits CSS, not client code. */
+export async function removeCssModuleShims(outputDirectory) {
+  const manifestPath = path.join(outputDirectory, '.vite', 'manifest.json');
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  let changed = false;
+  for (const entry of Object.values(manifest)) {
+    if (!entry.src?.endsWith('.module.css') || !entry.file?.endsWith('.js')) continue;
+    const target = path.resolve(outputDirectory, ...entry.file.split('/'));
+    const relative = path.relative(outputDirectory, target);
+    if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+      throw new Error(`Vite CSS-module shim escapes the build output: ${entry.file}`);
+    }
+    const contents = await readFile(target, 'utf8');
+    if (contents.trim() !== '') {
+      throw new Error(`Expected Vite CSS-module entry ${entry.src} to emit only an empty JavaScript shim.`);
+    }
+    await unlink(target);
+    delete entry.file;
+    changed = true;
+  }
+  if (changed) await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}${String.fromCharCode(10)}`);
 }
 
 /** Fail the build rather than let Vite overwrite a colliding public asset. */
@@ -63,5 +101,10 @@ export async function readStylesheets(outputDirectory) {
   if (!entry?.file || !entry.file.endsWith('.css')) {
     throw new Error('Vite manifest does not contain the built CSS entry src/app/site.css.');
   }
-  return [`/${entry.file.split(path.sep).join('/')}`];
+  const files = new Set();
+  for (const item of Object.values(manifest)) {
+    if (item.file?.endsWith('.css')) files.add(item.file);
+    for (const stylesheet of item.css ?? []) files.add(stylesheet);
+  }
+  return [...files].sort().map((file) => `/${file.split(path.sep).join('/')}`);
 }

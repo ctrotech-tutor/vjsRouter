@@ -139,6 +139,14 @@ test('initial documents are styled without JavaScript and never paint before del
     }));
     assert.ok(Number.parseFloat(style.heading) > 40, `${route} should use the authored CSS (got ${style.heading})`);
     assert.equal(style.background, 'rgb(243, 242, 233)', `${route} should apply the authored background color`);
+    if (route === '/') {
+      const localWidth = await noJsPage.locator('main').evaluate((element) => getComputedStyle(element).maxWidth);
+      assert.equal(localWidth, '960px', 'the home page CSS module is delivered and applied without JavaScript');
+    }
+    if (route === '/docs/') {
+      const localBorder = await noJsPage.locator('h1 + p').evaluate((element) => getComputedStyle(element).borderInlineStartWidth);
+      assert.equal(localBorder, '4px', 'the docs CSS module is delivered and applied without JavaScript');
+    }
   }
 
   const stylesheetResponse = await stylesheetResponsePromise;

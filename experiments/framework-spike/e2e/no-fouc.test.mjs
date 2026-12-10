@@ -14,9 +14,44 @@ const contentTypes = new Map([
   ['.html', 'text/html; charset=utf-8'],
 ]);
 
+async function resolveStaticFile(target) {
+  let info;
+  try {
+    info = await stat(target);
+  } catch (error) {
+    if (error?.code === 'ENOENT') return null;
+    throw error;
+  }
+  const file = info.isDirectory() ? path.join(target, 'index.html') : target;
+  let fileInfo = info;
+  if (info.isDirectory()) {
+    try {
+      fileInfo = await stat(file);
+    } catch (error) {
+      if (error?.code === 'ENOENT') return null;
+      throw error;
+    }
+  }
+  return fileInfo.isFile() ? { file, fileInfo } : null;
+}
+
+function sendFile(response, file, fileInfo, status, method) {
+  response.writeHead(status, {
+    'content-type': contentTypes.get(path.extname(file)) ?? 'application/octet-stream',
+    'content-length': fileInfo.size,
+    'x-content-type-options': 'nosniff',
+  });
+  if (method === 'HEAD') response.end();
+  else createReadStream(file).pipe(response);
+}
+
 function createStaticServer() {
   const server = createServer(async (request, response) => {
     try {
+      if (!['GET', 'HEAD'].includes(request.method ?? '')) {
+        response.writeHead(405, { allow: 'GET, HEAD' }).end();
+        return;
+      }
       const rawPath = new URL(request.url ?? '/', 'http://127.0.0.1').pathname;
       const decodedPath = decodeURIComponent(rawPath);
       const segments = decodedPath.split('/').filter(Boolean);
@@ -30,28 +65,17 @@ function createStaticServer() {
         response.writeHead(400).end();
         return;
       }
-      let info;
-      try {
-        info = await stat(target);
-      } catch (error) {
-        if (error?.code === 'ENOENT') {
-          response.writeHead(404).end('Not found');
-          return;
-        }
-        throw error;
+      const found = await resolveStaticFile(target);
+      if (found) {
+        sendFile(response, found.file, found.fileInfo, 200, request.method);
+        return;
       }
-      const file = info.isDirectory() ? path.join(target, 'index.html') : target;
-      const fileInfo = info.isDirectory() ? await stat(file).catch(() => null) : info;
-      if (!fileInfo?.isFile()) {
+      const notFound = await resolveStaticFile(path.join(outputDirectory, '404.html'));
+      if (!notFound) {
         response.writeHead(404).end('Not found');
         return;
       }
-      response.writeHead(200, {
-        'content-type': contentTypes.get(path.extname(file)) ?? 'application/octet-stream',
-        'content-length': fileInfo.size,
-        'x-content-type-options': 'nosniff',
-      });
-      createReadStream(file).pipe(response);
+      sendFile(response, notFound.file, notFound.fileInfo, 404, request.method);
     } catch {
       if (!response.headersSent) response.writeHead(500);
       response.end();
@@ -108,6 +132,20 @@ test('initial documents are styled without JavaScript and never paint before del
     assert.ok(Number.parseFloat(style.heading) > 40, `${route} should use the authored CSS (got ${style.heading})`);
     assert.equal(style.background, 'rgb(243, 242, 233)', `${route} should apply the authored background color`);
   }
+
+  const missingResponse = await noJsPage.goto(`${origin}/docs/not-generated/`, { waitUntil: 'load' });
+  assert.equal(missingResponse?.status(), 404, 'a valid dynamic pattern without a generated static output must return 404');
+  assert.equal(await noJsPage.title(), 'Page not found | vjsRouter');
+  assert.equal(await noJsPage.locator('h1').textContent(), 'This page isn’t here.');
+  assert.match(await missingResponse?.headerValue('content-type') ?? '', /^text\/html/);
+  assert.equal(
+    (await noJsPage.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)),
+    'rgb(243, 242, 233)',
+    'the 404 document should use the normal render-blocking stylesheet',
+  );
+  const missingHead = await noJsContext.request.head(`${origin}/docs/not-generated/`);
+  assert.equal(missingHead.status(), 404, 'HEAD requests retain the same 404 status');
+  assert.equal((await missingHead.body()).byteLength, 0, 'HEAD responses do not include the 404 document body');
 
   const paintPage = await browser.newPage();
   let signalCssRequest;

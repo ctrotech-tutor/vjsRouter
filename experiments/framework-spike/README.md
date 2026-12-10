@@ -22,7 +22,7 @@ The app tree contains a root route, nested docs and dynamic-segment layouts, `/d
 - Every dynamic route needs a finite `generateStaticParams()` list for static output. Catch-all values are non-empty arrays; generated path segments must be lower-case portable slugs. Traversal, separators, Windows device names, duplicate output paths, and unsafe request encodings fail.
 - Request-path normalization decodes each segment once, rejects encoded separators/dot traversal/malformed escapes, and preserves query/fragment data separately from route matching.
 - Optional catch-alls, base paths, aliases, and server-time dynamic resolution are not implemented in this experiment.
-- An optional root `not-found.tsx` is rendered with the root document layout to `404.html`. A static file alone does not guarantee an HTTP 404: the host must serve it for unknown paths with status 404. Host-specific routing/status adapters and nested not-found boundaries are outside this spike.
+- An optional root `not-found.tsx` is rendered with the root document layout to `404.html`. The browser-test static host serves that artifact for missing files with HTTP 404 and verifies that a dynamic pattern without a generated file also returns 404. This defines only the test adapter contract: a static file alone does not guarantee an HTTP 404, and no production host adapter or dev server is implemented. Nested not-found boundaries remain outside this spike.
 
 ## Metadata merge contract under test
 

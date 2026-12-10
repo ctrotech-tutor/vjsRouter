@@ -10,7 +10,8 @@
     "check": "astro check",
     "build": "astro build",
     "preview": "astro preview --host 0.0.0.0",
-    "verify:base": "node scripts/verify-base.mjs"
+    "verify:base": "node scripts/verify-base.mjs",
+    "verify:release": "node scripts/verify-release-version.mjs"
   },
   "dependencies": {
     "@fontsource-variable/space-grotesk": "5.3.1",

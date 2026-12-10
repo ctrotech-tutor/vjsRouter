@@ -1,6 +1,6 @@
 # CLI reference
 
-> **Current release:** `vjsrouter@0.2.0` is published on npm and includes `init` and the built-in starter.
+> **Current release:** `vjsrouter@0.3.0` is published on npm. Its optional browser layout runtime is experimental and separate from these CLI commands.
 
 The `vjsrouter` executable runs from the current working directory. For a new site, start with [`vjsrouter init`](getting-started.md#start-a-new-site): it creates the starter files, adds the local dependency and familiar npm scripts, and installs dependencies unless you pass `--no-install`.
 
@@ -20,7 +20,7 @@ The `vjsrouter` executable runs from the current working directory. For a new si
 Run this from the parent directory where you want the new site:
 
 ```sh
-npx vjsrouter@0.2.0 init my-site
+npx vjsrouter@latest init my-site
 ```
 
 The starter is intentionally framework-free and generic—not a portfolio or a framework clone. It includes a welcome page, an About route, a shared HTML layout, a custom 404 page, a local logo and stylesheet, a README, npm scripts, and a `vjsrouter` development dependency. vjsRouter runs `npm install` for you, then prints the next commands. Edit the starter to make it your own.
@@ -28,8 +28,8 @@ The starter is intentionally framework-free and generic—not a portfolio or a f
 Options are deliberately small:
 
 ```sh
-npx vjsrouter@0.2.0 init .                    # Initialize the current empty directory
-npx vjsrouter@0.2.0 init my-site --no-install # Write files without installing dependencies
+npx vjsrouter@latest init .                    # Initialize the current empty directory
+npx vjsrouter@latest init my-site --no-install # Write files without installing dependencies
 ```
 
 The target must be new or empty; an existing `.git` directory is preserved. vjsRouter refuses to overwrite other files. With `--no-install`, run `npm install` in the generated project before using its npm scripts. If installation fails, the generated files are kept so you can retry `npm install` yourself. There is one built-in starter and no template chooser or framework options in the current release.

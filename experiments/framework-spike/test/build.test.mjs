@@ -27,7 +27,8 @@ test('manifest build emits static, dynamic, and catch-all pages with nested layo
     fileAt('404.html'),
   ]);
 
-  assert.match(home, /<title>Home · vjsRouter app spike<\/title>/);
+  assert.match(home, /<title>Home \| vjsRouter<\/title>/);
+  assert.match(home, /<meta property="og:title" content="Home \| vjsRouter"\s*\/?\>/);
   assert.match(docs, /Documentation home/);
   assert.match(docs, /Docs home/);
   assert.match(layouts, /Nested layouts/);
@@ -35,11 +36,21 @@ test('manifest build emits static, dynamic, and catch-all pages with nested layo
   assert.match(layouts, /Generated route: \/docs\/layouts\//);
   assert.match(layouts, /Docs home/, 'the nested docs layout wraps generated child routes');
   assert.match(layouts, /data-route-layout="guide"/, 'layout files under a dynamic segment apply to concrete static paths');
-  assert.match(reference, /<title>Reference · vjsRouter app spike<\/title>/);
+  assert.match(docs, /<title>Documentation \| Docs<\/title>/);
+  assert.match(docs, /<meta name="description" content="Start here for layout, route graph, and static output guides\."\s*\/?\>/);
+  assert.match(docs, /<link rel="canonical" href="https:\/\/example\.test\/docs\/"\s*\/?\>/);
+  assert.match(docs, /<meta property="og:site_name" content="vjsRouter Docs"\s*\/?\>/);
+  assert.match(docs, /<meta property="og:url" content="https:\/\/example\.test\/docs\/"\s*\/?\>/);
+  assert.equal((docs.match(/<title>/g) ?? []).length, 1, 'overridden titles emit only one title element');
+  assert.equal((docs.match(/name="description"/g) ?? []).length, 1, 'overridden descriptions emit only one meta element');
+  assert.match(layouts, /<title>Nested layouts \| Guide<\/title>/);
+  assert.match(layouts, /<meta property="og:type" content="article"\s*\/?\>/);
+  assert.match(layouts, /<link rel="canonical" href="https:\/\/example\.test\/docs\/layouts\/"\s*\/?\>/);
+  assert.match(reference, /<title>Reference \| Docs<\/title>/);
   assert.match(routeGraph, /Generated catch-all route: \/docs\/reference\/route-graph\//);
   assert.match(staticOutput, /Generated catch-all route: \/docs\/reference\/static-output\//);
   assert.match(routeGraph, /Docs home/, 'the captured docs layout is retained for a concrete catch-all path');
-  assert.match(notFound, /<title>Page not found · vjsRouter app spike<\/title>/);
+  assert.match(notFound, /<title>Page not found \| vjsRouter<\/title>/);
   assert.match(notFound, /<h1>This page isn’t here\.<\/h1>/);
   assert.match(notFound, /site-shell/, 'the 404 document uses the root document layout');
 

@@ -1,4 +1,4 @@
-export const metadata = { title: 'Reference · vjsRouter app spike' };
+export const metadata = { title: 'Reference' };
 
 export default function ReferenceIndexPage() {
   return (

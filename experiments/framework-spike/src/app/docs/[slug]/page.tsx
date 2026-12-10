@@ -18,7 +18,12 @@ export function generateStaticParams(): Array<{ slug: Slug }> {
 export function generateMetadata({ params }: { params: { slug: string } }) {
   const guide = guides[params.slug as Slug];
   if (!guide) throw new Error(`Unknown guide slug: ${params.slug}`);
-  return { title: `${guide.title} · vjsRouter app spike` };
+  return {
+    title: guide.title,
+    description: guide.body,
+    canonical: `https://example.test/docs/${params.slug}/`,
+    openGraph: { type: 'article' },
+  };
 }
 
 export default function GuidePage({ params }: { params: { slug: string } }) {

@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { resolveMetadata } from './metadata.mjs';
 
 function outputPath(outputDirectory, relativeOutput) {
   const target = path.resolve(outputDirectory, ...relativeOutput.split('/'));
@@ -18,16 +19,19 @@ export async function renderRoutes({ vite, manifest, stylesheets, outputDirector
 
   for (const route of manifest.staticRoutes) {
     const definition = route.definition;
-    const metadata = typeof definition.pageModule.generateMetadata === 'function'
-      ? await definition.pageModule.generateMetadata({ params: route.params })
-      : definition.pageModule.metadata ?? {};
-    const title = typeof metadata.title === 'string' ? metadata.title : 'vjsRouter app spike';
-    let tree = React.createElement(definition.pageModule.default, { params: route.params });
     const layoutModules = await Promise.all(definition.layouts.map((source) => vite.ssrLoadModule(`/${source}`)));
+    const contributions = definition.layouts.map((source, index) => ({
+      module: layoutModules[index],
+      source,
+      kind: 'layout',
+    }));
+    contributions.push({ module: definition.pageModule, source: route.source, kind: 'page' });
+    const metadata = await resolveMetadata(contributions, { params: route.params });
+    let tree = React.createElement(definition.pageModule.default, { params: route.params });
     for (const layout of layoutModules.slice(1).reverse()) {
       tree = React.createElement(layout.default, { children: tree });
     }
-    const document = React.createElement(layoutModules[0].default, { children: tree, title, stylesheets });
+    const document = React.createElement(layoutModules[0].default, { children: tree, metadata, stylesheets });
     const html = `<!doctype html>${renderToStaticMarkup(document)}\n`;
     const target = outputPath(outputDirectory, route.output);
     await mkdir(path.dirname(target), { recursive: true });
@@ -35,14 +39,15 @@ export async function renderRoutes({ vite, manifest, stylesheets, outputDirector
   }
 
   if (manifest.notFound) {
-    const { pageModule } = manifest.notFound;
-    const metadata = typeof pageModule.generateMetadata === 'function'
-      ? await pageModule.generateMetadata({ params: {} })
-      : pageModule.metadata ?? {};
-    const title = typeof metadata.title === 'string' ? metadata.title : 'Not found · vjsRouter app spike';
-    const rootLayout = await vite.ssrLoadModule('/src/app/layout.tsx');
+    const { pageModule, source } = manifest.notFound;
+    const rootLayoutSource = 'src/app/layout.tsx';
+    const rootLayout = await vite.ssrLoadModule(`/${rootLayoutSource}`);
+    const metadata = await resolveMetadata([
+      { module: rootLayout, source: rootLayoutSource, kind: 'layout' },
+      { module: pageModule, source, kind: 'page' },
+    ]);
     const tree = React.createElement(pageModule.default, {});
-    const document = React.createElement(rootLayout.default, { children: tree, title, stylesheets });
+    const document = React.createElement(rootLayout.default, { children: tree, metadata, stylesheets });
     const html = `<!doctype html>${renderToStaticMarkup(document)}\n`;
     const target = outputPath(outputDirectory, '404.html');
     await writeFile(target, html, { flag: 'wx' });

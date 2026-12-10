@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-export const metadata = { title: 'Home · vjsRouter app spike' };
+export const metadata = { title: 'Home' };
 
 export default function HomePage() {
   return (

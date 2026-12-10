@@ -1,4 +1,9 @@
-export const metadata = { title: 'Docs · vjsRouter app spike' };
+export const metadata = {
+  title: 'Documentation',
+  description: 'Start here for layout, route graph, and static output guides.',
+  canonical: 'https://example.test/docs/',
+  openGraph: { type: 'website' },
+};
 
 export default function DocsPage() {
   return (

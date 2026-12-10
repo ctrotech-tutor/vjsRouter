@@ -1,4 +1,4 @@
-export const metadata = { title: 'Page not found · vjsRouter app spike' };
+export const metadata = { title: 'Page not found' };
 
 export default function NotFoundPage() {
   return (

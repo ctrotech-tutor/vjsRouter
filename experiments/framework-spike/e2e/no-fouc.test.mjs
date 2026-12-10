@@ -139,10 +139,10 @@ test('initial documents are styled without JavaScript and never paint before del
   assert.match(imageFile ?? '', /^assets\/route-mark-.+\.svg$/, 'the CSS-referenced SVG should be emitted with a content hash');
   const imageResponse = await noJsContext.request.get(`${origin}/${imageFile}`);
   assert.equal(imageResponse.status(), 200, 'the browser context should be able to fetch the CSS-referenced hashed SVG');
-  assert.match(await imageResponse.headerValue('content-type') ?? '', /^image\/svg\+xml/);
+  assert.match(imageResponse.headers()['content-type'] ?? '', /^image\/svg\+xml/);
   const faviconResponse = await noJsContext.request.get(`${origin}/favicon.svg`);
   assert.equal(faviconResponse.status(), 200, 'the public favicon is copied to the build root');
-  assert.match(await faviconResponse.headerValue('content-type') ?? '', /^image\/svg\+xml/);
+  assert.match(faviconResponse.headers()['content-type'] ?? '', /^image\/svg\+xml/);
 
   const missingResponse = await noJsPage.goto(`${origin}/docs/not-generated/`, { waitUntil: 'load' });
   assert.equal(missingResponse?.status(), 404, 'a valid dynamic pattern without a generated static output must return 404');

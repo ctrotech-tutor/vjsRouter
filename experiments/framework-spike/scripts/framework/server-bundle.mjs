@@ -1,4 +1,4 @@
-import { readdir, writeFile } from 'node:fs/promises';
+import { lstat, readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { build } from 'vite';
 import { serializeRouteManifest } from './route-graph.mjs';
@@ -6,6 +6,7 @@ import { startScriptSource } from './server-start-script.mjs';
 
 const contentTypes = new Map([
   ['.css', 'text/css; charset=utf-8'],
+  ['.html', 'text/html; charset=utf-8'],
   ['.js', 'text/javascript; charset=utf-8'],
   ['.mjs', 'text/javascript; charset=utf-8'],
   ['.svg', 'image/svg+xml'],
@@ -31,8 +32,21 @@ function moduleSpecifier(fromFile, sourceFile) {
   return relative;
 }
 
-async function enumerateStaticAssets(staticDirectory) {
+export async function assertServerOutputAvailable(outputDirectory) {
+  const serverDirectory = path.join(outputDirectory, 'server');
+  try {
+    await lstat(serverDirectory);
+  } catch (error) {
+    if (error?.code === 'ENOENT') return;
+    throw error;
+  }
+  throw new Error(`Cannot emit the SSR bundle because the reserved output path already exists: ${serverDirectory}. Move the public server/ asset directory or use static-only output.`);
+}
+
+export async function enumerateStaticAssets(staticDirectory, manifest) {
   const assets = [];
+  const excludedOutputs = new Set(manifest.staticRoutes.map((route) => route.output));
+  if (manifest.notFound) excludedOutputs.add('404.html');
   async function visit(directory, relativeDirectory = '') {
     const entries = await readdir(directory, { withFileTypes: true });
     entries.sort((left, right) => left.name.localeCompare(right.name, 'en'));
@@ -40,11 +54,11 @@ async function enumerateStaticAssets(staticDirectory) {
       const relative = relativeDirectory ? `${relativeDirectory}/${entry.name}` : entry.name;
       if (entry.isSymbolicLink()) throw new Error(`Symlink found in generated server output: ${relative}`);
       if (entry.isDirectory()) {
-        if (entry.name === '.vite' || entry.name === 'server') continue;
+        if (entry.name === '.vite') continue;
         await visit(path.join(directory, entry.name), relative);
         continue;
       }
-      if (!entry.isFile() || entry.name.endsWith('.map') || entry.name.endsWith('.html')) continue;
+      if (!entry.isFile() || entry.name.endsWith('.map') || excludedOutputs.has(relative)) continue;
       const contentType = contentTypes.get(path.extname(entry.name).toLowerCase()) ?? 'application/octet-stream';
       const pathname = `/${relative.split('/').map(encodeURIComponent).join('/')}`;
       assets.push({ pathname, output: relative, contentType });
@@ -157,7 +171,8 @@ export async function buildNodeServerBundle({
   manifest,
   routeStylesheets,
 }) {
-  const staticAssets = await enumerateStaticAssets(outputDirectory);
+  await assertServerOutputAvailable(outputDirectory);
+  const staticAssets = await enumerateStaticAssets(outputDirectory, manifest);
   const entryFile = path.join(stagingDirectory, 'server-entry.generated.mjs');
   await writeFile(entryFile, serverEntrySource({ entryFile, projectRoot, manifest, staticAssets, routeStylesheets }));
   const serverDirectory = path.join(outputDirectory, 'server');

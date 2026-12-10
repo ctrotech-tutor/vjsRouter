@@ -10,7 +10,7 @@ export function generateStaticParams() {
 export function generateMetadata({ params }: { params: { parts: string[] } }) {
   const page = pages.find(({ parts }) => parts.join('/') === params.parts.join('/'));
   if (!page) throw new Error(`Unknown catch-all path: ${params.parts.join('/')}`);
-  return { title: `${page.title} · vjsRouter app spike` };
+  return { title: page.title };
 }
 
 export default function ReferencePage({ params }: { params: { parts: string[] } }) {

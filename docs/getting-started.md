@@ -2,7 +2,7 @@
 
 This guide builds a small multi-page site from complete HTML documents. Pages work as ordinary document navigations; vjsRouter discovers their routes, composes one optional shared layout, serves them locally, and writes static files for deployment.
 
-> **Current release:** `vjsrouter@0.2.0` is published on npm. It includes the `init` scaffolder, starter template, and current public guide set. The older `0.1.0` tarball does not include these additions.
+> **Current release:** `vjsrouter@0.3.0` is published on npm. It includes the optional experimental browser layout runtime as well as the CLI, `init` scaffolder, and starter template. Browser mode is separate from the CLI workflow; see [Browser runtime](browser-runtime.md) for its limits.
 
 ## Start a new site with the scaffolder
 
@@ -42,16 +42,18 @@ mkdir -p ../vjsrouter-package
 npm pack --pack-destination ../vjsrouter-package
 ```
 
-The package directory is placed beside the clone. The current package file is `vjsrouter-0.2.0.tgz`; use the filename printed by `npm pack` if the version changes. In PowerShell, create the folder with `New-Item -ItemType Directory -Force ../vjsrouter-package | Out-Null` instead of `mkdir -p`.
+The package directory is placed beside the clone. Use the tarball filename printed by `npm pack`; it includes the version from the checkout. In PowerShell, create the folder with `New-Item -ItemType Directory -Force ../vjsrouter-package | Out-Null` instead of `mkdir -p`.
 
-Create a sibling site directory, initialize it, and install the tarball (in PowerShell, use `New-Item -ItemType Directory field-notes` followed by `Set-Location field-notes`):
+Create a sibling site directory and initialize it. Replace `X.Y.Z` below with the versioned filename printed by `npm pack` (for example, the current package's filename), rather than assuming the clone's version:
 
 ```sh
 mkdir field-notes
 cd field-notes
 npm init -y
-npm install --save-dev ../vjsrouter-package/vjsrouter-0.2.0.tgz
+npm install --save-dev ../vjsrouter-package/vjsrouter-X.Y.Z.tgz
 ```
+
+In PowerShell, create and enter the directory with `New-Item -ItemType Directory field-notes` and `Set-Location field-notes`, then run `npm init -y` and install using the same printed tarball filename, for example `npm install --save-dev ../vjsrouter-package/vjsrouter-X.Y.Z.tgz`.
 
 ## Create the pages
 

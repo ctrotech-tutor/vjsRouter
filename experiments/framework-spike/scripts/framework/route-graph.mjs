@@ -88,7 +88,7 @@ export function orderRouteDefinitions(definitions) {
   return [...definitions].sort(compareRouteSpecificity);
 }
 
-function normalizeRequestPath(requestTarget) {
+export function normalizeRequestPath(requestTarget) {
   if (typeof requestTarget !== 'string' || !requestTarget.startsWith('/') || requestTarget.startsWith('//')) {
     throw new Error('Request target must begin with one slash.');
   }
@@ -218,13 +218,18 @@ export function resolveRoute(manifest, requestTarget) {
       needsRedirect: normalized.canonical !== requestTarget.split(/[?#]/, 1)[0],
     };
   }
-  return { kind: 'not-found', pathname: normalized.canonical };
+  return {
+    kind: 'not-found',
+    pathname: normalized.canonical,
+    search: normalized.search,
+    needsRedirect: normalized.canonical !== requestTarget.split(/[?#]/, 1)[0],
+  };
 }
 
 export function serializeRouteManifest(manifest) {
   const serializable = {
     version: manifest.version,
-    routes: manifest.routes.map(({ pattern, source, segments, layouts }) => ({ pattern, source, segments, layouts })),
+    routes: manifest.routes.map(({ pattern, source, segments, layouts, renderMode }) => ({ pattern, source, segments, layouts, renderMode: renderMode ?? 'static' })),
     staticRoutes: manifest.staticRoutes.map(({ pathname, output, source, params, pattern }) => ({ pathname, output, source, params, pattern })),
   };
   return `${JSON.stringify(serializable, null, 2)}\n`;

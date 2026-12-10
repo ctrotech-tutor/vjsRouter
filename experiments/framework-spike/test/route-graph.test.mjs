@@ -103,6 +103,7 @@ test('manifest JSON is deterministic and separates route patterns from generated
   assert.equal(serialized, serializeRouteManifest(second));
   const parsed = JSON.parse(serialized);
   assert.equal(parsed.version, 1);
+  assert.ok(parsed.routes.every(({ renderMode }) => renderMode === 'static'), 'unmarked routes serialize with an explicit static default');
   assert.deepEqual(parsed.routes.map(({ pattern }) => pattern), ['/docs/guide/', '/docs/[slug]/', '/docs/[...parts]/']);
   assert.deepEqual(parsed.staticRoutes.map(({ pathname }) => pathname), ['/docs/guide/', '/docs/guide/deep/', '/docs/other/']);
   assert.equal(parsed.staticRoutes[0].output, 'docs/guide/index.html');

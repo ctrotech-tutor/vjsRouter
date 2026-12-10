@@ -46,6 +46,61 @@ jobs:
       - run: npm test
       - run: npm run test:preact
       - run: npm audit
-      - name: Install Chromium and system dependencies
-        run: npx playwright install --with-deps chromium
-      - run: npm run test:browser
+      - name: Install Chromium and system dependencies with network retries
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then sleep "$((attempt * 10))"; fi
+          done
+          exit 1
+      - name: Run browser tests with actionable failure details
+        shell: bash
+        run: |
+          set +e
+          npm run test:browser 2>&1 | tee "$RUNNER_TEMP/spike-browser.log"
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ]; then
+            detail="$(tail -n 40 "$RUNNER_TEMP/spike-browser.log" | tr '\n' ' ' | sed 's/%/%25/g' | cut -c1-6000)"
+            echo "::error title=Framework spike browser test failure::$detail"
+          fi
+          exit "$status"
+      - name: Verify Preact-compat hydration with browser JavaScript
+        run: |
+          node scripts/build.mjs --preact
+          VJS_TEST_OUTPUT_DIR=dist-preact VJS_TEST_RUNTIME=preact node --test e2e/no-fouc.test.mjs
+      - name: Verify Tailwind Vite CSS in browser without JavaScript
+        run: |
+          node scripts/build.mjs --css-framework tailwind
+          VJS_TEST_OUTPUT_DIR=dist-tailwind VJS_TEST_CSS_FRAMEWORK=tailwind node --test e2e/no-fouc.test.mjs
+      - name: Verify Bootstrap Vite CSS in browser without JavaScript
+        run: |
+          node scripts/build.mjs --css-framework bootstrap
+          VJS_TEST_OUTPUT_DIR=dist-bootstrap VJS_TEST_CSS_FRAMEWORK=bootstrap node --test e2e/no-fouc.test.mjs
+      - name: Verify base-path URLs and assets in browser without JavaScript
+        run: |
+          node scripts/build.mjs --base-path /preview
+          VJS_TEST_OUTPUT_DIR=dist-basepath/preview VJS_TEST_BASE_PATH=/preview node --test e2e/no-fouc.test.mjs
+
+  output-transaction:
+    name: Output transaction · ${{ matrix.os }} · Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        node: ['22.18.0', '24']
+    defaults:
+      run:
+        working-directory: experiments/framework-spike
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: experiments/framework-spike/package-lock.json
+      - run: npm ci
+      - run: node --test test/output-transaction.test.mjs

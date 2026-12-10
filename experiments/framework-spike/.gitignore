@@ -1,3 +1,14 @@
 node_modules/
 dist/
 dist-preact/
+dist-tailwind/
+dist-bootstrap/
+dist-bootstrap-cdn/
+dist-preact-tailwind/
+dist-preact-bootstrap/
+dist-preact-bootstrap-cdn/
+dist-basepath/
+dist-preact-basepath/
+dist-tailwind-basepath/
+dist-bootstrap-basepath/
+dist-bootstrap-cdn-basepath/

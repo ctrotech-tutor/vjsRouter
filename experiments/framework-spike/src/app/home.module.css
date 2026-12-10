@@ -1,0 +1,24 @@
+.home {
+  max-width: 60rem;
+  margin-inline: auto;
+}
+
+.eyebrow {
+  color: var(--color-muted);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.title {
+  max-width: 18ch;
+  font-size: clamp(2.5rem, 7vw, 5rem);
+  line-height: 0.98;
+}
+
+.description {
+  max-width: 58ch;
+  color: var(--color-muted);
+  font-size: 1.125rem;
+}

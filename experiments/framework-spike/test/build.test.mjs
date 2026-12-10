@@ -66,7 +66,10 @@ test('manifest build emits static, dynamic, and catch-all pages with nested layo
     assert.ok(stylesheets.every((stylesheet) => html.indexOf(stylesheet[0]) < headEnd && headEnd < bodyStart), 'all required stylesheets are in the initial head before body content');
     if (html === home) {
       assert.match(html, /<script type="module" src="\/assets\/entry-[\w-]+\.js"\s*\/?\>/, 'the route with an island gets a hashed external module entry');
+      assert.equal((html.match(/<script type="module"/g) ?? []).length, 1, 'multiple island instances share one external module script');
       assert.match(html, /data-vjs-island="counter" data-vjs-props="\{&quot;initialCount&quot;:0,&quot;label&quot;:&quot;Demo count&quot;\}"/, 'the island props are JSON-serialized into escaped data attributes');
+      assert.match(html, /data-vjs-island="counter" data-vjs-props="\{&quot;initialCount&quot;:4,&quot;label&quot;:&quot;Second count&quot;\}"/, 'each island gets its own escaped JSON props');
+      assert.equal((html.match(/data-vjs-island="counter"/g) ?? []).length, 2, 'multiple instances share a single route entry');
       assert.match(html, /Demo count(?:<!-- -->)?:/, 'the island is server-rendered into the initial document');
     } else {
       assert.doesNotMatch(html, /<script\b/i, 'routes without islands do not load the browser bundle');

@@ -187,14 +187,66 @@ test('initial documents are styled without JavaScript and never paint before del
   const clientBundleResponse = hydrationPage.waitForResponse((response) => new URL(response.url()).pathname.endsWith('.js'));
   const hydrationResponse = await hydrationPage.goto(`${origin}${appUrl('/')}`, { waitUntil: 'load' });
   assert.equal(hydrationResponse?.status(), 200);
-  assert.equal(await hydrationPage.locator('[data-testid="counter-value"]').textContent(), '0', 'hydration preserves server-rendered state');
+  const hydratedValues = hydrationPage.locator('[data-testid="counter-value"]');
+  assert.deepEqual(await hydratedValues.allTextContents(), ['0', '4'], 'hydration preserves independent server-rendered state for multiple islands');
   const clientBundle = await clientBundleResponse;
   assert.equal(clientBundle.status(), 200, 'the route-local browser bundle is served successfully');
   assert.match(await clientBundle.headerValue('content-type') ?? '', /(?:javascript|ecmascript)/i, 'the test adapter serves modules with a JavaScript MIME type');
-  await hydrationPage.getByRole('button', { name: 'Increment' }).click();
-  assert.equal(await hydrationPage.locator('[data-testid="counter-value"]').textContent(), '1', 'the explicitly registered island becomes interactive after hydration');
-  assert.deepEqual(browserErrors, [], 'hydration should not produce browser errors or recoverable markup mismatches');
+  await hydrationPage.locator('[data-vjs-island]').nth(0).getByRole('button', { name: 'Increment' }).click();
+  assert.deepEqual(await hydratedValues.allTextContents(), ['1', '4'], 'hydrated islands keep independent client state');
+  await hydrationPage.locator('[data-vjs-island]').nth(1).getByRole('button', { name: 'Increment' }).click();
+  assert.deepEqual(await hydratedValues.allTextContents(), ['1', '5'], 'each explicitly registered island remains interactive');
+  assert.deepEqual(browserErrors, [], 'correct hydration should not produce browser errors or recoverable markup mismatches');
   await hydrationPage.close();
+
+  const isolatedPage = await browser.newPage();
+  const isolatedErrors = [];
+  isolatedPage.on('console', (message) => { if (message.type() === 'error') isolatedErrors.push(message.text()); });
+  await isolatedPage.route(`${origin}${appUrl('/')}`, async (route) => {
+    const document = await readFile(path.join(outputDirectory, 'index.html'), 'utf8');
+    await route.fulfill({ contentType: 'text/html; charset=utf-8', body: document.replace('data-vjs-island="counter"', 'data-vjs-island="unknown"') });
+  });
+  await isolatedPage.goto(`${origin}${appUrl('/')}`, { waitUntil: 'load' });
+  await isolatedPage.waitForFunction(() => document.querySelectorAll('[data-vjs-island="counter"][data-vjs-hydration="started"]').length === 1);
+  assert.deepEqual(await isolatedPage.locator('[data-testid="counter-value"]').allTextContents(), ['0', '4']);
+  assert.equal(await isolatedPage.locator('[data-vjs-island="unknown"]').getAttribute('data-vjs-hydration'), 'failed');
+  assert.equal(await isolatedPage.locator('[data-vjs-island="counter"]').first().getAttribute('data-vjs-hydration'), 'started', 'an invalid island must not prevent later valid islands from hydrating');
+  assert.equal(isolatedErrors.length, 1, 'the invalid island failure is surfaced once and isolated to its wrapper');
+  await isolatedPage.close();
+
+  const invalidPropsPage = await browser.newPage();
+  const invalidPropsErrors = [];
+  invalidPropsPage.on('console', (message) => { if (message.type() === 'error') invalidPropsErrors.push(message.text()); });
+  await invalidPropsPage.route(`${origin}${appUrl('/')}`, async (route) => {
+    const document = await readFile(path.join(outputDirectory, 'index.html'), 'utf8');
+    const invalidProps = document.replace('&quot;initialCount&quot;:0,&quot;label&quot;:&quot;Demo count&quot;', 'not-json');
+    assert.notEqual(invalidProps, document, 'the fixture injects malformed serialized props');
+    await route.fulfill({ contentType: 'text/html; charset=utf-8', body: invalidProps });
+  });
+  await invalidPropsPage.goto(`${origin}${appUrl('/')}`, { waitUntil: 'load' });
+  await invalidPropsPage.waitForFunction(() => document.querySelectorAll('[data-vjs-island="counter"][data-vjs-hydration="started"]').length === 1);
+  assert.equal(await invalidPropsPage.locator('[data-vjs-island="counter"]').first().getAttribute('data-vjs-hydration'), 'failed');
+  assert.equal(await invalidPropsPage.locator('[data-vjs-island="counter"]').nth(1).getAttribute('data-vjs-hydration'), 'started');
+  assert.equal(await invalidPropsPage.locator('[data-testid="counter-value"]').first().textContent(), '0', 'invalid props leave the server-rendered baseline intact');
+  assert.equal(invalidPropsErrors.length, 1, 'invalid JSON is reported without blocking the other island');
+  await invalidPropsPage.close();
+
+  if (process.env.VJS_TEST_RUNTIME !== 'preact') {
+    const mismatchPage = await browser.newPage();
+    const mismatchErrors = [];
+    mismatchPage.on('console', (message) => { if (message.type() === 'error') mismatchErrors.push(message.text()); });
+    await mismatchPage.route(`${origin}${appUrl('/')}`, async (route) => {
+      const document = await readFile(path.join(outputDirectory, 'index.html'), 'utf8');
+      const mismatched = document.replace('data-testid="counter-value">0</output>', 'data-testid="counter-value">99</output>');
+      assert.notEqual(mismatched, document, 'the fixture injects a deterministic server/client markup mismatch');
+      await route.fulfill({ contentType: 'text/html; charset=utf-8', body: mismatched });
+    });
+    await mismatchPage.goto(`${origin}${appUrl('/')}`, { waitUntil: 'load' });
+    await mismatchPage.waitForFunction(() => document.querySelector('[data-vjs-island="counter"][data-vjs-hydration="recovered"]'));
+    assert.deepEqual(await mismatchPage.locator('[data-testid="counter-value"]').allTextContents(), ['0', '4'], 'React recovers the mismatched island to its client state');
+    assert.ok(mismatchErrors.some((message) => message.includes('recovered from a hydration mismatch')), 'recoverable mismatch is observable without hiding the static baseline');
+    await mismatchPage.close();
+  }
 
   if (basePath) {
     const outsideBaseResponse = await noJsContext.request.get(`${origin}/docs/`);

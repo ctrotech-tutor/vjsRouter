@@ -17,6 +17,7 @@ export default function HomePage() {
         <h2 id="counter-heading">Progressive enhancement demo</h2>
         <p>The counter is rendered in the page HTML; JavaScript adds button interaction.</p>
         <CounterIsland initialCount={0} label="Demo count" />
+        <CounterIsland initialCount={4} label="Second count" />
       </section>
       <nav aria-label="Main navigation">
         <a href={appPath('/docs/')}>Documentation section</a>

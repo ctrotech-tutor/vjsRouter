@@ -151,7 +151,7 @@ test('initial documents are styled without JavaScript and never paint before del
     assert.ok(Number.parseFloat(style.heading) > 40, `${route} should use the authored CSS (got ${style.heading})`);
     assert.equal(style.background, 'rgb(243, 242, 233)', `${route} should apply the authored background color`);
     if (route === '/') {
-      assert.equal(await noJsPage.locator('[data-testid="counter-value"]').textContent(), '0', 'the island baseline content is present without JavaScript');
+      assert.deepEqual(await noJsPage.locator('[data-testid="counter-value"]').allTextContents(), ['0', '4'], 'both island baselines are present without JavaScript');
       const localWidth = await noJsPage.locator('main').evaluate((element) => getComputedStyle(element).maxWidth);
       assert.equal(localWidth, '960px', 'the home page CSS module is delivered and applied without JavaScript');
       if (process.env.VJS_TEST_CSS_FRAMEWORK) {

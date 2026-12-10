@@ -11,6 +11,7 @@ import {
 import { renderRoutes } from './framework/render.mjs';
 import { externalStylesheetsForFramework } from './framework/cdn-stylesheets.mjs';
 import { normalizeBasePath } from './framework/base-path.mjs';
+import { assertBrowserBundle, readClientEntry } from './framework/client-assets.mjs';
 import { discoverRouteManifest } from './framework/routes.mjs';
 import { withStagedOutput } from './framework/output-transaction.mjs';
 
@@ -73,12 +74,15 @@ async function main() {
     });
     try {
       manifest = await discoverRouteManifest(vite, appDirectory, projectRoot);
+      const clientRegistryModule = await vite.ssrLoadModule('/src/client/islands.ts');
+      const islandRuntime = await vite.ssrLoadModule('/src/lib/island.tsx');
+      const registeredIslandNames = Object.keys(clientRegistryModule.islands ?? {}).sort();
       const layoutSources = new Set(manifest.staticRoutes.flatMap((route) => route.definition.layouts));
       for (const source of layoutSources) await vite.ssrLoadModule(`/${source}`);
       const moduleStyles = collectCssModuleFiles(vite, projectRoot)
         .map((source) => path.join(projectRoot, ...source.split('/')));
 
-      await build({
+      const clientBuild = await build({
         configFile,
         mode: cssFramework,
         base: basePath.baseUrl,
@@ -87,10 +91,12 @@ async function main() {
         build: {
           outDir: buildOutputDirectory,
           emptyOutDir: true,
-          rollupOptions: { input: [globalStylesheetEntry, ...moduleStyles] },
+          rollupOptions: { input: [globalStylesheetEntry, ...moduleStyles, path.join(projectRoot, 'src', 'client', 'entry.tsx')] },
         },
       });
+      assertBrowserBundle(clientBuild, projectRoot);
       await removeCssModuleShims(buildOutputDirectory);
+      const clientEntry = await readClientEntry(buildOutputDirectory, basePath.baseUrl);
       await assertNoPublicAssetCollisions(path.join(projectRoot, 'public'), buildOutputDirectory);
       const stylesheetAssets = await readStylesheets(buildOutputDirectory, globalStylesheetSource, basePath.baseUrl);
       const stylesheetsByOutput = new Map(manifest.staticRoutes.map((route) => [
@@ -111,6 +117,9 @@ async function main() {
         stylesheets: stylesheetAssets.global,
         stylesheetsForRoute: (route) => stylesheetsByOutput.get(route.output) ?? stylesheetAssets.global,
         notFoundStylesheets,
+        clientEntry,
+        registeredIslandNames,
+        islandRuntime,
         outputDirectory: buildOutputDirectory,
         runtime,
       });

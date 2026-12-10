@@ -45,11 +45,12 @@ test('Tailwind and Bootstrap compile as local Vite CSS profiles without changing
 
   for (const [profile, output] of [['Tailwind', tailwind], ['Bootstrap', bootstrap]]) {
     const stylesheetLinks = [...output.html.matchAll(/<link rel="stylesheet" href="([^"]+)"\s*\/?\>/g)];
-    assert.equal(stylesheetLinks.length, 2, `${profile}: initial Home HTML includes global and page-module CSS only`);
+    assert.equal(stylesheetLinks.length, 3, `${profile}: initial Home HTML includes global, page-module, and island CSS`);
     assert.ok(stylesheetLinks.every(([, href]) => href.startsWith('/assets/') && href.endsWith('.css')), `${profile}: styles are emitted as local, hashed assets`);
-    assert.doesNotMatch(output.html, /<script\b/i, `${profile}: the static renderer still ships no browser JavaScript`);
+    assert.match(output.html, /<script type="module" src="\/assets\/entry-[\w-]+\.js"/, `${profile}: only the route with an island gets an external browser entry`);
     assert.ok(output.assetNames.some((name) => name.endsWith('.css')), `${profile}: Vite emits CSS assets`);
-    assert.ok(!output.assetNames.some((name) => name.endsWith('.js')), `${profile}: CSS imports do not leave JavaScript shims`);
+    assert.ok(output.assetNames.some((name) => /^entry-[\w-]+\.js$/.test(name)), `${profile}: the island runtime is a content-hashed bundle`);
+    assert.ok(!output.assetNames.some((name) => /\.module\.css\.js$/.test(name)), `${profile}: CSS imports do not leave JavaScript shims`);
     assert.match(output.css, /\.p-3/si, `${profile}: framework utility classes are included from TSX source`);
     assert.match(output.css, /\.text-center/si, `${profile}: the framework utility selectors are compiled`);
   }
@@ -63,14 +64,16 @@ test('Tailwind and Bootstrap compile as local Vite CSS profiles without changing
   const bootstrapCss = await readFile(path.join(projectRoot, 'node_modules/bootstrap/dist/css/bootstrap.min.css'));
   const expectedIntegrity = `sha384-${createHash('sha384').update(bootstrapCss).digest('base64')}`;
   const cdnLinks = [...bootstrapCdn.html.matchAll(/<link rel="stylesheet"[^>]*>/g)].map(([link]) => link);
-  assert.equal(cdnLinks.length, 3, 'the CDN profile adds one external stylesheet alongside local global and route CSS');
+  assert.equal(cdnLinks.length, 4, 'the CDN profile adds one external stylesheet alongside local global, route, and island CSS');
   assert.match(cdnLinks[0], /href="https:\/\/cdn\.jsdelivr\.net\/npm\/bootstrap@5\.3\.9\/dist\/css\/bootstrap\.min\.css"/);
   assert.match(cdnLinks[1], /href="\/assets\/site-[\w-]+\.css"/, 'the CDN framework link precedes local global overrides');
-  assert.match(cdnLinks[2], /href="\/assets\/home-[\w-]+\.css"/, 'route-scoped CSS remains last in cascade order');
+  assert.match(cdnLinks[2], /href="\/assets\/home-[\w-]+\.css"/, 'route-scoped CSS follows global overrides');
+  assert.match(cdnLinks[3], /href="\/assets\/counter-[\w-]+\.css"/, 'island styles are linked before the module executes');
   assert.ok(cdnLinks[0].includes(`integrity="${expectedIntegrity}"`), 'CDN CSS is pinned with SRI matching the locked Bootstrap package');
   assert.match(cdnLinks[0], /crossorigin="anonymous"/i, 'SRI stylesheet requests use anonymous CORS mode');
   assert.match(cdnLinks[0], /referrerpolicy="no-referrer"/i, 'external stylesheets do not receive page referrers');
-  assert.doesNotMatch(bootstrapCdn.html, /<script\b/i, 'the CDN profile does not inject a browser runtime');
+  assert.match(bootstrapCdn.html, /<script type="module" src="\/assets\/entry-[\w-]+\.js"/, 'the CDN profile keeps only the local, opt-in island runtime');
+  assert.doesNotMatch(bootstrapCdn.html, /<script[^>]+src="https:\/\//i, 'the CDN profile does not load framework JavaScript from its stylesheet provider');
   assert.doesNotMatch(bootstrapCdn.css, /--bs-/, 'the CDN stylesheet stays external instead of being bundled a second time');
 
   const [tailwindRepeat, bootstrapRepeat, bootstrapCdnRepeat] = await Promise.all([

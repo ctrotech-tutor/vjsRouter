@@ -33,13 +33,16 @@ export async function renderRoutes({
   stylesheets,
   stylesheetsForRoute,
   notFoundStylesheets,
+  clientEntry,
+  registeredIslandNames = [],
+  islandRuntime,
   outputDirectory,
   runtime,
 }) {
   const React = (await import(runtime === 'preact' ? 'preact/compat' : 'react')).default;
-  const renderToStaticMarkup = runtime === 'preact'
+  const renderToString = runtime === 'preact'
     ? (await import('preact-render-to-string')).default
-    : (await import('react-dom/server')).renderToStaticMarkup;
+    : (await import('react-dom/server')).renderToString;
 
   for (const route of manifest.staticRoutes) {
     const definition = route.definition;
@@ -57,7 +60,15 @@ export async function renderRoutes({
     }
     const routeStylesheets = stylesheetsForRoute?.(route) ?? stylesheets;
     const document = React.createElement(layoutModules[0].default, { children: tree, metadata, stylesheets: routeStylesheets });
-    const html = `<!doctype html>${renderToStaticMarkup(document)}\n`;
+    const islandState = { entry: clientEntry, registeredNames: registeredIslandNames, names: new Set() };
+    const wrappedDocument = islandRuntime?.IslandRuntimeProvider
+      ? React.createElement(islandRuntime.IslandRuntimeProvider, { state: islandState, children: document })
+      : document;
+    const rendered = renderToString(wrappedDocument);
+    const unknownIslands = [...islandState.names].filter((name) => !registeredIslandNames.includes(name));
+    if (unknownIslands.length > 0) throw new Error(`${route.source} renders unregistered client island(s): ${unknownIslands.join(', ')}.`);
+    if (islandState.names.size > 0 && !clientEntry) throw new Error(`${route.source} renders client islands but no browser entry was built.`);
+    const html = `<!doctype html>${rendered}\n`;
     await writeGeneratedHtml(outputDirectory, route.output, html, route.source);
   }
 
@@ -71,7 +82,11 @@ export async function renderRoutes({
     ]);
     const tree = React.createElement(pageModule.default, {});
     const document = React.createElement(rootLayout.default, { children: tree, metadata, stylesheets: notFoundStylesheets ?? stylesheets });
-    const html = `<!doctype html>${renderToStaticMarkup(document)}\n`;
+    const islandState = { entry: clientEntry, registeredNames: registeredIslandNames, names: new Set() };
+    const wrappedDocument = islandRuntime?.IslandRuntimeProvider
+      ? React.createElement(islandRuntime.IslandRuntimeProvider, { state: islandState, children: document })
+      : document;
+    const html = `<!doctype html>${renderToString(wrappedDocument)}\n`;
     await writeGeneratedHtml(outputDirectory, '404.html', html, source);
   }
 }

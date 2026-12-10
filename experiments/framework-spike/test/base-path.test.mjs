@@ -40,13 +40,16 @@ test('base-path build mirrors prefixed URLs on disk and rewrites HTML, CSS, asse
   assert.match(home, /href="\/preview\/favicon\.svg"/);
   assert.match(home, /href="\/preview\/assets\/site-[\w-]+\.css"/);
   assert.match(home, /href="\/preview\/assets\/home-[\w-]+\.css"/);
+  assert.match(home, /href="\/preview\/assets\/counter-[\w-]+\.css"/);
+  assert.match(home, /<script type="module" src="\/preview\/assets\/entry-[\w-]+\.js"/);
   assert.match(docs, /href="\/preview\/docs\/layouts\/"/);
   assert.match(docs, /href="https:\/\/example\.test\/preview\/docs\/"/);
   assert.match(docs, /property="og:url" content="https:\/\/example\.test\/preview\/docs\/"/);
   assert.match(notFound, /href="\/preview\/"/);
+  assert.doesNotMatch(docs, /<script\b/i, 'a prefixed route without islands omits the browser bundle');
+  assert.doesNotMatch(notFound, /<script\b/i, 'the prefixed 404 output omits the browser bundle');
   for (const html of [home, docs, notFound]) {
     assert.doesNotMatch(html, /\/preview\/preview\//, 'the prefix is applied exactly once');
-    assert.doesNotMatch(html, /<script\b/i, 'base-path output remains static and JavaScript-free');
   }
 
   const stylesheetMatch = home.match(/href="(\/preview\/assets\/site-[\w-]+\.css)"/);

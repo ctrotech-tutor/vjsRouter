@@ -246,6 +246,12 @@ Generate route parameter types from the same manifest where feasible. A typed li
 **Exit gate**
 - Browser bundles contain no server-only modules; interactivity works with correct CSP; baseline content and navigation remain useful without JS.
 
+**Current slice decision — bounded islands, not whole-route hydration:** `src/lib/island.tsx` provides `defineIsland(name, Component)`. The component is rendered into a stable wrapper in the static document, with only plain JSON-compatible props serialized in escaped data attributes. `src/client/islands.ts` is the explicit client registry and `src/client/entry.tsx` is a separate Vite browser entry. The renderer records island names while producing the document, checks each against the registry, and emits the hashed external module only for routes that actually rendered an island. A route without a marker and the generated 404 omit the script; links remain normal document navigations. No inline bootstrap, client router, or app-wide hydration is introduced.
+
+The initial fixture is a counter: its initial value/label are server-rendered, its component CSS is linked in the initial head, and hydration adds button interaction. Props reject undefined/functions/non-finite values/class instances/circular objects; client graph inspection rejects Node builtins and route/build/test modules. Browser tests now cover the SSR state with JavaScript disabled, module delivery/MIME, interaction, hydration console errors, and CSS-before-paint. The dedicated workflow also builds the Preact-compat alias for browser hydration. Local typecheck/build/unit coverage passes, but the new React and Preact browser assertions have not yet run in CI; Phase 4 remains in progress until those jobs pass. Local Playwright is unavailable in the sandbox.
+
+The one-fixture entry is 426,505 raw / 128,757 gzip bytes for React and 17,644 raw / 7,411 gzip bytes for Preact-compat (local compression, not a negotiated transfer measurement); Vite also emits a 56-byte CSS-module mapping chunk. This exposes a meaningful default-runtime cost trade-off but does not establish a general winner. The new bundle graph guard and test-only static adapter do not establish production CSP, CDN, cache, 404, or hosting compatibility. The next increment should first get CI browser evidence, then evaluate whether client imports can be eliminated from routes that do not use islands, measure multi-island/chunk behavior, and test failed/mismatched hydration recovery before expanding the API.
+
 ### Phase 5 — Node SSR runtime
 
 **Work**

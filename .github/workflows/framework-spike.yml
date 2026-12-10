@@ -59,6 +59,10 @@ jobs:
             echo "::error title=Framework spike browser test failure::$detail"
           fi
           exit "$status"
+      - name: Verify Preact-compat hydration with browser JavaScript
+        run: |
+          node scripts/build.mjs --preact
+          VJS_TEST_OUTPUT_DIR=dist-preact node --test e2e/no-fouc.test.mjs
       - name: Verify Tailwind Vite CSS in browser without JavaScript
         run: |
           node scripts/build.mjs --css-framework tailwind

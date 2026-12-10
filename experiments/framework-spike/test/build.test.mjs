@@ -35,7 +35,7 @@ test('manifest build emits static, dynamic, and catch-all pages with nested layo
   assert.match(docs, /Docs home/);
   assert.match(layouts, /Nested layouts/);
   assert.match(typescript, /TypeScript/);
-  assert.match(layouts, /Generated route: \/docs\/layouts\//);
+  assert.match(layouts, /Generated route: \/docs\/(?:<!-- -->)?layouts(?:<!-- -->)?\//);
   assert.match(layouts, /Docs home/, 'the nested docs layout wraps generated child routes');
   assert.match(layouts, /data-route-layout="guide"/, 'layout files under a dynamic segment apply to concrete static paths');
   assert.match(docs, /<title>Documentation \| Docs<\/title>/);
@@ -49,25 +49,32 @@ test('manifest build emits static, dynamic, and catch-all pages with nested layo
   assert.match(layouts, /<meta property="og:type" content="article"\s*\/?\>/);
   assert.match(layouts, /<link rel="canonical" href="https:\/\/example\.test\/docs\/layouts\/"\s*\/?\>/);
   assert.match(reference, /<title>Reference \| Docs<\/title>/);
-  assert.match(routeGraph, /Generated catch-all route: \/docs\/reference\/route-graph\//);
-  assert.match(staticOutput, /Generated catch-all route: \/docs\/reference\/static-output\//);
+  assert.match(routeGraph, /Generated catch-all route: \/docs\/(?:<!-- -->)?reference\/route-graph(?:<!-- -->)?\//);
+  assert.match(staticOutput, /Generated catch-all route: \/docs\/(?:<!-- -->)?reference\/static-output(?:<!-- -->)?\//);
   assert.match(routeGraph, /Docs home/, 'the captured docs layout is retained for a concrete catch-all path');
   assert.match(notFound, /<title>Page not found \| vjsRouter<\/title>/);
   assert.match(notFound, /<h1>This page isn’t here\.<\/h1>/);
   assert.match(notFound, /site-shell/, 'the 404 document uses the root document layout');
 
   for (const [html, expectedStylesheetCount] of [
-    [home, 2], [docs, 2], [layouts, 2], [typescript, 2], [reference, 1], [routeGraph, 1], [staticOutput, 1], [notFound, 1],
+    [home, 3], [docs, 2], [layouts, 2], [typescript, 2], [reference, 1], [routeGraph, 1], [staticOutput, 1], [notFound, 1],
   ]) {
     const headEnd = html.indexOf('</head>');
     const bodyStart = html.indexOf('<body>');
     const stylesheets = [...html.matchAll(/<link rel="stylesheet" href="([^"]+\.css)"\s*\/?\>/g)];
     assert.equal(stylesheets.length, expectedStylesheetCount, 'only global and route/layout CSS-module bundles are linked in initial HTML');
     assert.ok(stylesheets.every((stylesheet) => html.indexOf(stylesheet[0]) < headEnd && headEnd < bodyStart), 'all required stylesheets are in the initial head before body content');
-    assert.doesNotMatch(html, /<script\b/i, 'the static HTML needs no browser JavaScript for rendering or styling');
+    if (html === home) {
+      assert.match(html, /<script type="module" src="\/assets\/entry-[\w-]+\.js"\s*\/?\>/, 'the route with an island gets a hashed external module entry');
+      assert.match(html, /data-vjs-island="counter" data-vjs-props="\{&quot;initialCount&quot;:0,&quot;label&quot;:&quot;Demo count&quot;\}"/, 'the island props are JSON-serialized into escaped data attributes');
+      assert.match(html, /Demo count(?:<!-- -->)?:/, 'the island is server-rendered into the initial document');
+    } else {
+      assert.doesNotMatch(html, /<script\b/i, 'routes without islands do not load the browser bundle');
+    }
   }
 
   assert.match(home, /href="\/assets\/home-[\w-]+\.css"/);
+  assert.match(home, /href="\/assets\/counter-[\w-]+\.css"/, 'island component styles are included in initial HTML even before hydration');
   assert.doesNotMatch(home, /href="\/assets\/(?:docs|guide)-/);
   assert.match(docs, /href="\/assets\/docs-[\w-]+\.css"/);
   assert.doesNotMatch(docs, /href="\/assets\/(?:home|guide)-/);
@@ -80,9 +87,10 @@ test('manifest build emits static, dynamic, and catch-all pages with nested layo
   const files = await readdir(path.join(outputDirectory, 'assets'));
   assert.ok(!files.some((file) => file.endsWith('.map')), 'Vite does not emit source maps in this static output slice');
   const cssFiles = files.filter((file) => file.endsWith('.css'));
-  assert.equal(cssFiles.length, 4, 'Vite emits one global stylesheet and one scoped bundle per module');
-  assert.ok(!files.some((file) => file.endsWith('.js')), 'empty CSS-module entry shims are removed; this slice ships no JavaScript');
-  assert.ok(cssFiles.every((file) => /^(site|home|docs|guide)-[\w-]+\.css$/.test(file)), 'each stylesheet has a content-hashed output name');
+  assert.equal(cssFiles.length, 5, 'Vite emits one global stylesheet and one scoped bundle per module');
+  assert.ok(files.some((file) => /^entry-[\w-]+\.js$/.test(file)), 'the explicit island entry is bundled as a hashed browser asset');
+  assert.ok(!files.some((file) => /\.module\.css\.js$/.test(file)), 'empty CSS-module entry shims are removed');
+  assert.ok(cssFiles.every((file) => /^(site|home|docs|guide|counter)-[\w-]+\.css$/.test(file)), 'each stylesheet has a content-hashed output name');
   const css = (await Promise.all(cssFiles.map((file) => readFile(path.join(outputDirectory, 'assets', file), 'utf8')))).join('\n');
   assert.match(css, /\.docs-frame/);
   assert.match(css, /@layer/);

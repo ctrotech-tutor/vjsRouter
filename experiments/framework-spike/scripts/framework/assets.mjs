@@ -64,7 +64,7 @@ export function collectCssModulesForSources(vite, sources, projectRoot) {
   return normalizeCssModuleFiles(cssFiles, projectRoot);
 }
 
-/** Remove Vite's empty JS entry shims; this static experiment emits CSS, not client code. */
+/** Remove CSS-only shims; retain CSS-module code required by client-side components. */
 export async function removeCssModuleShims(outputDirectory) {
   const manifestPath = path.join(outputDirectory, '.vite', 'manifest.json');
   const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
@@ -77,9 +77,7 @@ export async function removeCssModuleShims(outputDirectory) {
       throw new Error(`Vite CSS-module shim escapes the build output: ${entry.file}`);
     }
     const contents = await readFile(target, 'utf8');
-    if (contents.trim() !== '') {
-      throw new Error(`Expected Vite CSS-module entry ${entry.src} to emit only an empty JavaScript shim.`);
-    }
+    if (contents.trim() !== '') continue;
     await unlink(target);
     delete entry.file;
     changed = true;

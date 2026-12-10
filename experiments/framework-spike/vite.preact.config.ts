@@ -11,6 +11,7 @@ export default defineConfig(({ mode }) => ({
   publicDir: path.join(projectRoot, 'public'),
   resolve: {
     alias: [
+      { find: 'react-dom/client', replacement: 'preact/compat/client' },
       { find: 'react/jsx-runtime', replacement: 'preact/jsx-runtime' },
       { find: 'react', replacement: 'preact/compat' },
     ],

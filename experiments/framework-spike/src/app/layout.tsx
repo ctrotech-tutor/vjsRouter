@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { appPath } from '../lib/app-path';
+import { IslandRuntimeScripts } from '../lib/island';
 
 export const metadata = {
   title: 'vjsRouter',
@@ -74,6 +75,7 @@ export default function RootLayout({ children, metadata: pageMetadata, styleshee
       </head>
       <body>
         <div className="site-shell">{children}</div>
+        <IslandRuntimeScripts />
       </body>
     </html>
   );

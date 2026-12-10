@@ -13,6 +13,7 @@ const basePath = process.env.VJS_TEST_BASE_PATH ?? '';
 const appUrl = (pathname) => `${basePath}${pathname}`;
 const contentTypes = new Map([
   ['.css', 'text/css; charset=utf-8'],
+  ['.js', 'text/javascript; charset=utf-8'],
   ['.html', 'text/html; charset=utf-8'],
   ['.svg', 'image/svg+xml'],
   ['.woff2', 'font/woff2'],
@@ -141,7 +142,7 @@ test('initial documents are styled without JavaScript and never paint before del
     assert.equal(response?.status(), 200, `direct URL ${route} should load`);
     assert.equal(await response?.headerValue('cache-control'), 'no-cache', `${route} HTML should be revalidated rather than cached as immutable`);
     assert.equal(await noJsPage.locator('h1').count(), 1, `${route} should contain semantic page content without JavaScript`);
-    const requiredStylesheetCount = ['/', '/docs/', '/docs/layouts/', '/docs/typescript/'].includes(route) ? 2 : 1;
+    const requiredStylesheetCount = route === '/' ? 3 : ['/docs/', '/docs/layouts/', '/docs/typescript/'].includes(route) ? 2 : 1;
     assert.equal(await noJsPage.locator('link[rel="stylesheet"]').count(), requiredStylesheetCount, `${route} should load only global and applicable module CSS`);
     const style = await noJsPage.evaluate(() => ({
       heading: getComputedStyle(document.querySelector('h1')).fontSize,
@@ -150,6 +151,7 @@ test('initial documents are styled without JavaScript and never paint before del
     assert.ok(Number.parseFloat(style.heading) > 40, `${route} should use the authored CSS (got ${style.heading})`);
     assert.equal(style.background, 'rgb(243, 242, 233)', `${route} should apply the authored background color`);
     if (route === '/') {
+      assert.equal(await noJsPage.locator('[data-testid="counter-value"]').textContent(), '0', 'the island baseline content is present without JavaScript');
       const localWidth = await noJsPage.locator('main').evaluate((element) => getComputedStyle(element).maxWidth);
       assert.equal(localWidth, '960px', 'the home page CSS module is delivered and applied without JavaScript');
       if (process.env.VJS_TEST_CSS_FRAMEWORK) {
@@ -175,6 +177,24 @@ test('initial documents are styled without JavaScript and never paint before del
   await noJsPage.getByRole('link', { name: 'Documentation section' }).click();
   assert.equal(new URL(noJsPage.url()).pathname, appUrl('/docs/'), 'authored navigation links preserve the configured base path without JavaScript');
   assert.equal(await noJsPage.locator('h1').textContent(), 'Documentation home');
+
+  const hydrationPage = await browser.newPage();
+  const browserErrors = [];
+  hydrationPage.on('pageerror', (error) => browserErrors.push(error.message));
+  hydrationPage.on('console', (message) => {
+    if (message.type() === 'error') browserErrors.push(message.text());
+  });
+  const clientBundleResponse = hydrationPage.waitForResponse((response) => new URL(response.url()).pathname.endsWith('.js'));
+  const hydrationResponse = await hydrationPage.goto(`${origin}${appUrl('/')}`, { waitUntil: 'load' });
+  assert.equal(hydrationResponse?.status(), 200);
+  assert.equal(await hydrationPage.locator('[data-testid="counter-value"]').textContent(), '0', 'hydration preserves server-rendered state');
+  const clientBundle = await clientBundleResponse;
+  assert.equal(clientBundle.status(), 200, 'the route-local browser bundle is served successfully');
+  assert.match(await clientBundle.headerValue('content-type') ?? '', /(?:javascript|ecmascript)/i, 'the test adapter serves modules with a JavaScript MIME type');
+  await hydrationPage.getByRole('button', { name: 'Increment' }).click();
+  assert.equal(await hydrationPage.locator('[data-testid="counter-value"]').textContent(), '1', 'the explicitly registered island becomes interactive after hydration');
+  assert.deepEqual(browserErrors, [], 'hydration should not produce browser errors or recoverable markup mismatches');
+  await hydrationPage.close();
 
   if (basePath) {
     const outsideBaseResponse = await noJsContext.request.get(`${origin}/docs/`);

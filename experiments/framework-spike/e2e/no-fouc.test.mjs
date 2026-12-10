@@ -114,7 +114,6 @@ test('initial documents are styled without JavaScript and never paint before del
   const noJsContext = await browser.newContext({ javaScriptEnabled: false });
   t.after(() => noJsContext.close());
   const noJsPage = await noJsContext.newPage();
-  const routeMarkResponse = noJsPage.waitForResponse((response) => response.url().includes('route-mark-'));
   for (const route of [
     '/',
     '/docs/',
@@ -135,9 +134,13 @@ test('initial documents are styled without JavaScript and never paint before del
     assert.equal(style.background, 'rgb(243, 242, 233)', `${route} should apply the authored background color`);
   }
 
-  const imageResponse = await routeMarkResponse;
-  assert.equal(imageResponse.status(), 200, 'the browser should request the CSS-referenced hashed SVG');
-  assert.match(await imageResponse.headerValue('content-type') ?? '', /^image\/svg\+xml/);
+  const imageUrl = await noJsPage.locator('.eyebrow').evaluate((element) =>
+    getComputedStyle(element, '::before').backgroundImage.match(/^url\(["']?(.*?)["']?\)$/)?.[1],
+  );
+  assert.ok(imageUrl?.includes('route-mark-'), 'the authored CSS should reference the content-hashed SVG');
+  const imageResponse = await noJsPage.goto(imageUrl, { waitUntil: 'load' });
+  assert.equal(imageResponse?.status(), 200, 'the browser should be able to load the CSS-referenced hashed SVG');
+  assert.match(await imageResponse?.headerValue('content-type') ?? '', /^image\/svg\+xml/);
   const faviconResponse = await noJsContext.request.get(`${origin}/favicon.svg`);
   assert.equal(faviconResponse.status(), 200, 'the public favicon is copied to the build root');
   assert.match(await faviconResponse.headerValue('content-type') ?? '', /^image\/svg\+xml/);

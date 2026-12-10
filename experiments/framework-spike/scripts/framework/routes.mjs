@@ -1,102 +1,162 @@
-import { readdir } from 'node:fs/promises';
+import { lstat, readdir } from 'node:fs/promises';
 import path from 'node:path';
+import { isComponentType } from './component-type.mjs';
+import { createRouteManifest, orderRouteDefinitions, parseRouteSegments } from './route-graph.mjs';
 
-const routeSegment = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const parameterSegment = /^\[([a-z][a-z0-9]*)\]$/;
+const referencedAssetExtensions = new Set(['.svg', '.png', '.jpg', '.jpeg', '.webp', '.avif', '.gif', '.woff', '.woff2', '.ttf', '.otf']);
 
 function compare(left, right) {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
-async function discoverPages(appDirectory, projectRoot, directory = appDirectory, segments = []) {
+function sourcePath(projectRoot, absolute) {
+  return path.relative(projectRoot, absolute).split(path.sep).join('/');
+}
+
+async function assertSafeAppDirectory(projectRoot, appDirectory) {
+  if (!path.isAbsolute(projectRoot) || !path.isAbsolute(appDirectory)) {
+    throw new TypeError('projectRoot and appDirectory must be absolute paths.');
+  }
+  const root = path.resolve(projectRoot);
+  const app = path.resolve(appDirectory);
+  const relative = path.relative(root, app);
+  if (!relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+    throw new Error('appDirectory must be a child directory of projectRoot.');
+  }
+
+  let current = root;
+  for (const segment of relative.split(path.sep)) {
+    current = path.join(current, segment);
+    let info;
+    try {
+      info = await lstat(current);
+    } catch (cause) {
+      throw new Error(`Unable to inspect app source path ${sourcePath(root, current)}.`, { cause });
+    }
+    if (info.isSymbolicLink()) {
+      throw new Error(`Symlinks are not allowed in app source: ${sourcePath(root, current)}`);
+    }
+    if (!info.isDirectory()) {
+      throw new Error(`App source path is not a directory: ${sourcePath(root, current)}`);
+    }
+  }
+  return { root, app };
+}
+
+async function visit({ projectRoot, directory, rawSegments, inheritedLayouts, definitions, specialFiles }) {
   const entries = await readdir(directory, { withFileTypes: true });
   entries.sort((left, right) => compare(left.name, right.name));
-  const pages = [];
+  const localLayout = entries.find((entry) => entry.name === 'layout.tsx' && entry.isFile());
+  const layouts = localLayout
+    ? [...inheritedLayouts, sourcePath(projectRoot, path.join(directory, localLayout.name))]
+    : inheritedLayouts;
 
   for (const entry of entries) {
     const absolute = path.join(directory, entry.name);
-    if (entry.isSymbolicLink()) throw new Error(`Symlinks are not allowed in app source: ${absolute}`);
+    const source = sourcePath(projectRoot, absolute);
+    if (entry.isSymbolicLink()) throw new Error(`Symlinks are not allowed in app source: ${source}`);
     if (entry.isDirectory()) {
-      if (!routeSegment.test(entry.name) && !parameterSegment.test(entry.name)) {
-        throw new Error(`Unsupported route directory "${entry.name}"; use a lower-case segment or [param].`);
-      }
-      pages.push(...await discoverPages(appDirectory, projectRoot, absolute, [...segments, entry.name]));
+      parseRouteSegments([...rawSegments, entry.name], source);
+      await visit({ projectRoot, directory: absolute, rawSegments: [...rawSegments, entry.name], inheritedLayouts: layouts, definitions, specialFiles });
       continue;
     }
-    if (!entry.isFile()) throw new Error(`Unsupported entry in app source: ${absolute}`);
-    if (entry.name === 'page.tsx') {
-      pages.push({ segments, source: path.relative(projectRoot, absolute).split(path.sep).join('/') });
-    } else if (!['layout.tsx', 'site.css'].includes(entry.name)) {
-      throw new Error(`Unsupported file in app tree: ${path.relative(projectRoot, absolute)}`);
+    if (!entry.isFile()) throw new Error(`Unsupported entry in app source: ${source}`);
+    if (entry.name === 'not-found.tsx') {
+      if (rawSegments.length !== 0) {
+        throw new Error(`${source}: not-found.tsx is supported only at the app root.`);
+      }
+      specialFiles.notFoundSource = source;
+      continue;
     }
+    if (entry.name === 'page.tsx') {
+      const segments = parseRouteSegments(rawSegments, source);
+      definitions.push({ source, rawSegments: [...rawSegments], segments, layouts: [...layouts] });
+      continue;
+    }
+    if (entry.name === 'layout.tsx' || entry.name === 'site.css'
+      || referencedAssetExtensions.has(path.extname(entry.name).toLowerCase())) continue;
+    throw new Error(`Unsupported file in app tree: ${source}`);
   }
-  return pages;
 }
 
-function safeParameter(name, value) {
-  if (typeof value !== 'string' || !routeSegment.test(value)) {
-    throw new Error(`Generated parameter "${name}" must be a lower-case URL segment; received ${JSON.stringify(value)}.`);
-  }
-  return value;
-}
-
-export function outputFor(outputDirectory, segments) {
-  const target = path.resolve(outputDirectory, ...segments, 'index.html');
-  const relative = path.relative(outputDirectory, target);
-  if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
-    throw new Error(`Unsafe output path generated for route: ${target}`);
-  }
-  return target;
-}
-
-export async function expandRoutes(vite, appDirectory, projectRoot) {
-  const pages = await discoverPages(appDirectory, projectRoot);
-  if (!pages.some(({ segments }) => segments.length === 0)) {
+/**
+ * Discover route declarations from disk, then build their pure route graph separately.
+ * Pattern ambiguity is rejected before any page's static parameter generator runs.
+ */
+export async function discoverRouteManifest(vite, appDirectory, projectRoot) {
+  const { root, app } = await assertSafeAppDirectory(projectRoot, appDirectory);
+  const definitions = [];
+  const specialFiles = {};
+  await visit({
+    projectRoot: root,
+    directory: app,
+    rawSegments: [],
+    inheritedLayouts: [],
+    definitions,
+    specialFiles,
+  });
+  if (!definitions.some(({ segments }) => segments.length === 0)) {
     throw new Error('The app tree must contain src/app/page.tsx.');
   }
-  const expanded = [];
 
-  for (const page of pages) {
-    const pageModule = await vite.ssrLoadModule(`/${page.source}`);
-    const dynamicNames = page.segments.flatMap((segment) => {
-      const match = segment.match(parameterSegment);
-      return match?.[1] ? [match[1]] : [];
-    });
-    let parameterSets = [{}];
-    if (dynamicNames.length > 0) {
-      if (typeof pageModule.generateStaticParams !== 'function') {
-        throw new Error(`${page.source} has dynamic segments and must export generateStaticParams() for static output.`);
-      }
-      parameterSets = await pageModule.generateStaticParams();
-      if (!Array.isArray(parameterSets) || parameterSets.length === 0) {
-        throw new Error(`${page.source} generateStaticParams() must return a non-empty array.`);
-      }
-    } else if (typeof pageModule.generateStaticParams === 'function') {
-      throw new Error(`${page.source} exports generateStaticParams() but has no dynamic route segments.`);
-    }
-
-    for (const params of parameterSets) {
-      if (typeof params !== 'object' || params === null || Array.isArray(params)) {
-        throw new Error(`${page.source} generated a non-object route parameter set.`);
-      }
-      const keys = Object.keys(params).sort(compare);
-      if (keys.length !== dynamicNames.length || dynamicNames.some((name) => !keys.includes(name))) {
-        throw new Error(`${page.source} must generate exactly these parameter keys: ${dynamicNames.join(', ')}.`);
-      }
-      const concreteSegments = page.segments.map((segment) => {
-        const match = segment.match(parameterSegment);
-        return match?.[1] ? safeParameter(match[1], params[match[1]]) : segment;
-      });
-      expanded.push({ page, pageModule, params, segments: concreteSegments });
-    }
+  const rootLayoutSource = sourcePath(root, path.join(app, 'layout.tsx'));
+  if (!definitions.every((route) => route.layouts[0] === rootLayoutSource)) {
+    throw new Error(`Every route must inherit the app root layout ${rootLayoutSource}.`);
+  }
+  if (!specialFiles.notFoundSource) {
+    throw new Error('The app tree must contain src/app/not-found.tsx for static 404 output.');
   }
 
-  const paths = new Set();
-  for (const route of expanded) {
-    const key = route.segments.join('/');
-    if (paths.has(key)) throw new Error(`Two route sources generate the same URL: /${key}/`);
-    paths.add(key);
+  // Validate the complete route shape before evaluating any page module. Import-time
+  // effects and static-param generators must not run for an ambiguous route tree.
+  const ordered = orderRouteDefinitions(definitions);
+  const loadedRoutes = [];
+  for (const route of ordered) {
+    const pageModule = await vite.ssrLoadModule(`/${route.source}`);
+    if (!isComponentType(pageModule.default)) {
+      throw new Error(`${route.source}: page.tsx must have a default component export.`);
+    }
+    const hasGenerator = Object.hasOwn(pageModule, 'generateStaticParams');
+    if (hasGenerator && typeof pageModule.generateStaticParams !== 'function') {
+      throw new Error(`${route.source}: generateStaticParams must be a function when exported.`);
+    }
+    const dynamic = route.segments.some((segment) => segment.kind !== 'static');
+    if (dynamic && !hasGenerator) {
+      throw new Error(`${route.source} has dynamic segments and must export generateStaticParams() for static output.`);
+    }
+    if (!dynamic && hasGenerator) {
+      throw new Error(`${route.source} exports generateStaticParams() but has no dynamic route segments.`);
+    }
+    loadedRoutes.push({ ...route, pageModule, hasGenerator });
   }
-  expanded.sort((left, right) => compare(left.segments.join('/'), right.segments.join('/')));
-  return expanded;
+
+  const notFoundModule = await vite.ssrLoadModule(`/${specialFiles.notFoundSource}`);
+  if (!isComponentType(notFoundModule.default)) {
+    throw new Error(`${specialFiles.notFoundSource}: not-found.tsx must have a default component export.`);
+  }
+  if (Object.hasOwn(notFoundModule, 'generateStaticParams')) {
+    throw new Error(`${specialFiles.notFoundSource}: not-found.tsx cannot export generateStaticParams.`);
+  }
+
+  // Only after every route and special module has a valid shape may generators run.
+  const generated = [];
+  for (const route of loadedRoutes) {
+    let staticParams = [{}];
+    if (route.hasGenerator) {
+      try {
+        staticParams = await route.pageModule.generateStaticParams();
+      } catch (cause) {
+        throw new Error(`${route.source}: generateStaticParams() failed.`, { cause });
+      }
+    }
+    generated.push({ ...route, staticParams });
+  }
+
+  const manifest = createRouteManifest(generated);
+  manifest.notFound = {
+    source: specialFiles.notFoundSource,
+    module: notFoundModule,
+    layouts: [rootLayoutSource],
+  };
+  return manifest;
 }

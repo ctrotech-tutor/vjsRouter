@@ -1,5 +1,9 @@
 import type { ReactNode } from 'react';
 
+export const metadata = {
+  description: 'Guides and reference material for the vjsRouter app spike.',
+};
+
 export default function DocsLayout({ children }: { children: ReactNode }) {
   return (
     <section className="docs-frame">

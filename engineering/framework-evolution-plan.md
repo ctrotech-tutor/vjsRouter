@@ -195,13 +195,15 @@ Generate route parameter types from the same manifest where feasible. A typed li
 
 **Work**
 - Build deterministic app discovery, route-pattern parsing, static precedence, collision detection, and manifest serialization.
-- Implement strict config validation and structured errors for app mode.
+- Add a strict app-config schema only when a concrete project option is required; the isolated static spike has fixed app/output roots and no configurable base path, so it deliberately introduces no config API.
 - Define generated output paths, base-path behavior, and static-host directory-index behavior.
 - Keep route matching independent of filesystem paths; carry forward the existing traversal/symlink/collision threat model.
 
 **Exit gate**
 - Table-driven tests cover static, dynamic, catch-all, malformed, ambiguous, encoded, and colliding routes; repeated discovery yields the same manifest.
 - Existing HTML-mode tests remain green.
+
+**Isolated spike progress (not production integration):** the Phase 1 route-graph gate is now met for the deliberately fixed static-spike contract. The experiment separates deterministic filesystem discovery from a pure route graph, supports static, named-parameter, and terminal non-empty catch-all patterns, sorts by static/parameter/catch-all specificity, rejects ambiguous shapes and duplicate generated paths, and serializes a deterministic manifest. It validates generated parameter sets and request paths (including malformed encoding, traversal, encoded separators, and C0/C1 control characters), resolves routes without filesystem access, carries layout ancestry, and checks output containment. Discovery rejects app roots outside the project or through symlinked directories; it validates the full route shape before evaluating modules, then loads modules and runs generators in deterministic precedence order. Module export checks accept function, memo, forwardRef, and lazy component types; invalid generator values produce stable diagnostics without serializing arbitrary objects. Repeated discovery and the end-to-end manifest → resolution → emitted directory-index mapping are tested. The spike is root-mounted only with fixed roots and no app config/base-path option. Add configuration only when a concrete option requires it. The spike suite and type check pass; root HTML CLI tests remain green. This evidence is isolated to the spike and does not integrate a production framework.
 
 ### Phase 2 — Static React/TSX pages and nested layouts
 
@@ -215,6 +217,8 @@ Generate route parameter types from the same manifest where feasible. A typed li
 - A representative content site builds as normal files, serves direct deep links, returns true 404s, and works with JavaScript disabled.
 - Builds are deterministic and preserve previous output on failure.
 
+**Isolated spike progress (partial):** root-to-page metadata merging is implemented for `title` and `description`, with per-field descendant precedence, generated-over-static precedence within a module, defaults, and strict source-located validation. A required root `not-found.tsx` produces a separate `404.html` artifact; documentation explicitly states that the artifact alone cannot guarantee an HTTP status. A test/preview-only static server verifies directory-index serving, maps misses to `404.html` with status 404, supports GET/HEAD, and rejects malformed paths and symlink escapes; this is not provider evidence. Builds render into a sibling staging directory, serialize competing builds with a lock, and promote only after generation succeeds. Component exceptions are rethrown with route source/path and original cause. Tests cover metadata/component-render failure preservation, successful replacement, promotion failure with successful restore, dual promotion/restore failure recovery paths, concurrent-build rejection, and symlink output rejection. Repeated full builds produce identical output digests. `npm run check` now runs TypeScript plus route/module/metadata validation without writing output. The complete Phase 2 acceptance gate remains open until browser evidence for the updated not-found case is refreshed and any real-host status contract has a named target. No production host claims are implied.
+
 ### Phase 3 — CSS and asset graph
 
 **Work**
@@ -224,6 +228,8 @@ Generate route parameter types from the same manifest where feasible. A typed li
 
 **Exit gate**
 - No required stylesheet is loaded only after browser JavaScript; production pages pass the throttled-network first-paint tests and static-host checks.
+
+**Isolated spike progress (initial evidence):** a local SVG referenced through `site.css` is emitted as a hashed file (assets are not inlined), the generated stylesheet points at that exact URL, and build tests verify the file and reference for both React and Preact outputs. This validates one CSS asset edge only; CSS Modules, font assets, broader image formats, base-path rewriting, cache headers, and provider behavior remain unproven/deferred. No image optimization or public support promise is implied.
 
 ### Phase 4 — Browser JavaScript and hydration
 
@@ -250,6 +256,8 @@ Generate route parameter types from the same manifest where feasible. A typed li
 
 Only after phases 1–5 are stable, evaluate route-level hybrid output, forms/actions, streaming, cache/revalidation, image processing, route handlers, and framework adapters one at a time. For each, require a concrete user story, threat model, static/deployment story, observability, and upgrade policy. Do not adopt advanced Next.js concepts merely for feature parity.
 
+**Adapters evaluated, not integrated:** two distinct candidates are a static-host configuration helper and a server-runtime adapter for a platform function API. The static build already emits plain files with manual deployment guidance; the local test/preview server is not host evidence. No provider, target obstacle, or runtime-adapter contract is selected, and the website's separate Vercel deployment does not establish compatibility. Defer until a provider, mode, concrete requirement, and real-target acceptance test are named. Full assessment: `experiments/framework-spike/ADAPTERS-EVALUATION.md`.
+
 ## 11. Quality, compatibility, and release gates
 
 - Preserve the current CLI as a supported mode with regression coverage. Do not mix a new app compiler into a maintenance fix unless required.
@@ -271,4 +279,4 @@ Only after phases 1–5 are stable, evaluate route-level hybrid output, forms/ac
 
 ## Immediate next action
 
-Proceed to **Phase 1 in a separate, focused PR**, still inside `experiments/framework-spike/`. Replace the spike's minimal scanner with a deterministic route manifest that represents static segments, `[param]`, and non-empty `[...catchAll]` patterns; define explicit route precedence and reject ambiguous patterns before rendering. Add table-driven positive/negative cases for parameter names/values, collisions, malformed encodings, output-path containment, and deterministic ordering. Keep runtime route resolution separate from filesystem traversal, and preserve the existing `src/pages` CLI contract unchanged. Do not begin hydration or Node SSR until this route graph and its static-generation rules have a tested contract.
+Refresh the Playwright CI evidence for the updated JavaScript-disabled not-found case. The local browser runtime is unavailable in this sandbox, so do not treat source-level or test-server results as replacement browser/host evidence. Select a real static-host target only if a concrete deployment requirement emerges; otherwise preserve the `404.html` artifact contract without compatibility claims. Keep the spike root-mounted and config-free, preserve the existing `src/pages` CLI contract, and do not begin hydration or Node SSR.

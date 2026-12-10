@@ -1,3 +1,5 @@
+import { appUrl } from '../../../lib/app-path';
+
 const guides = {
   layouts: {
     title: 'Nested layouts',
@@ -21,7 +23,7 @@ export function generateMetadata({ params }: { params: { slug: string } }) {
   return {
     title: guide.title,
     description: guide.body,
-    canonical: `https://example.test/docs/${params.slug}/`,
+    canonical: appUrl(`/docs/${params.slug}/`, 'https://example.test'),
     openGraph: { type: 'article' },
   };
 }

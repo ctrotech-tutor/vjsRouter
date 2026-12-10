@@ -10,12 +10,21 @@ import {
 } from './framework/assets.mjs';
 import { renderRoutes } from './framework/render.mjs';
 import { externalStylesheetsForFramework } from './framework/cdn-stylesheets.mjs';
+import { normalizeBasePath } from './framework/base-path.mjs';
 import { discoverRouteManifest } from './framework/routes.mjs';
 import { withStagedOutput } from './framework/output-transaction.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const appDirectory = path.join(projectRoot, 'src', 'app');
 const runtime = process.argv.includes('--preact') ? 'preact' : 'react';
+const basePathOption = process.argv.find((argument) => argument.startsWith('--base-path='));
+const basePathIndex = process.argv.indexOf('--base-path');
+if (basePathIndex >= 0 && (!process.argv[basePathIndex + 1] || process.argv[basePathIndex + 1].startsWith('--'))) {
+  throw new Error('--base-path requires a path argument.');
+}
+const basePathInput = basePathOption?.slice('--base-path='.length)
+  ?? (basePathIndex >= 0 ? process.argv[basePathIndex + 1] : '/');
+const basePath = normalizeBasePath(basePathInput);
 const frameworkOption = process.argv.find((argument) => argument.startsWith('--css-framework='));
 const frameworkIndex = process.argv.indexOf('--css-framework');
 const cssFramework = frameworkOption?.slice('--css-framework='.length)
@@ -25,7 +34,11 @@ if (!supportedFrameworks.has(cssFramework)) {
   throw new Error(`Unsupported CSS framework "${cssFramework}". Choose none, tailwind, bootstrap, or bootstrap-cdn.`);
 }
 const outputName = runtime === 'preact' ? 'dist-preact' : 'dist';
-const outputDirectory = path.join(projectRoot, cssFramework === 'none' ? outputName : `${outputName}-${cssFramework}`);
+const outputSuffixes = [
+  ...(cssFramework === 'none' ? [] : [cssFramework]),
+  ...(basePath.segments.length === 0 ? [] : ['basepath']),
+];
+const outputDirectory = path.join(projectRoot, [outputName, ...outputSuffixes].join('-'));
 const configFile = path.join(projectRoot, runtime === 'preact' ? 'vite.preact.config.ts' : 'vite.config.ts');
 const globalStylesheetSource = cssFramework === 'none' || cssFramework === 'bootstrap-cdn'
   ? 'src/app/site.css'
@@ -48,9 +61,11 @@ async function main() {
   const externalStylesheets = await externalStylesheetsForFramework(cssFramework, projectRoot);
 
   await withStagedOutput(outputDirectory, async (stagingDirectory) => {
+    const buildOutputDirectory = path.join(stagingDirectory, ...basePath.segments);
     const vite = await createServer({
       configFile,
       mode: cssFramework,
+      base: basePath.baseUrl,
       root: projectRoot,
       appType: 'custom',
       server: { middlewareMode: true, hmr: false },
@@ -66,17 +81,18 @@ async function main() {
       await build({
         configFile,
         mode: cssFramework,
+        base: basePath.baseUrl,
         root: projectRoot,
         logLevel: 'warn',
         build: {
-          outDir: stagingDirectory,
+          outDir: buildOutputDirectory,
           emptyOutDir: true,
           rollupOptions: { input: [globalStylesheetEntry, ...moduleStyles] },
         },
       });
-      await removeCssModuleShims(stagingDirectory);
-      await assertNoPublicAssetCollisions(path.join(projectRoot, 'public'), stagingDirectory);
-      const stylesheetAssets = await readStylesheets(stagingDirectory, globalStylesheetSource);
+      await removeCssModuleShims(buildOutputDirectory);
+      await assertNoPublicAssetCollisions(path.join(projectRoot, 'public'), buildOutputDirectory);
+      const stylesheetAssets = await readStylesheets(buildOutputDirectory, globalStylesheetSource, basePath.baseUrl);
       const stylesheetsByOutput = new Map(manifest.staticRoutes.map((route) => [
         route.output,
         stylesheetsForSources(vite, [...route.definition.layouts, route.source], stylesheetAssets, externalStylesheets),
@@ -95,7 +111,7 @@ async function main() {
         stylesheets: stylesheetAssets.global,
         stylesheetsForRoute: (route) => stylesheetsByOutput.get(route.output) ?? stylesheetAssets.global,
         notFoundStylesheets,
-        outputDirectory: stagingDirectory,
+        outputDirectory: buildOutputDirectory,
         runtime,
       });
     } finally {
@@ -105,7 +121,8 @@ async function main() {
 
   const notFoundOutput = manifest.notFound ? ' plus 404.html' : '';
   const frameworkLabel = cssFramework === 'none' ? 'plain CSS' : cssFramework;
-  console.log(`Built ${manifest.staticRoutes.length} static routes${notFoundOutput}, ${stylesheetCount} stylesheet(s) with ${runtime} + ${frameworkLabel} to ${path.relative(projectRoot, outputDirectory)}/.`);
+  const basePathLabel = basePath.basePath ? ` at ${basePath.basePath}` : '';
+  console.log(`Built ${manifest.staticRoutes.length} static routes${notFoundOutput}, ${stylesheetCount} stylesheet(s) with ${runtime} + ${frameworkLabel}${basePathLabel} to ${path.relative(projectRoot, outputDirectory)}/.`);
   for (const route of manifest.staticRoutes) {
     console.log(`  ${route.pathname}  ← ${route.source}`);
   }

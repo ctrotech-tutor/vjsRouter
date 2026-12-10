@@ -9,6 +9,8 @@ import { chromium } from 'playwright';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outputDirectory = path.join(projectRoot, process.env.VJS_TEST_OUTPUT_DIR ?? 'dist');
+const basePath = process.env.VJS_TEST_BASE_PATH ?? '';
+const appUrl = (pathname) => `${basePath}${pathname}`;
 const contentTypes = new Map([
   ['.css', 'text/css; charset=utf-8'],
   ['.html', 'text/html; charset=utf-8'],
@@ -58,7 +60,13 @@ function createStaticServer() {
         return;
       }
       const rawPath = new URL(request.url ?? '/', 'http://127.0.0.1').pathname;
-      const decodedPath = decodeURIComponent(rawPath);
+      let staticPath = rawPath;
+      if (basePath) {
+        if (rawPath === basePath) staticPath = '/';
+        else if (rawPath.startsWith(`${basePath}/`)) staticPath = rawPath.slice(basePath.length);
+        else staticPath = '/__outside_base_path__';
+      }
+      const decodedPath = decodeURIComponent(staticPath);
       const segments = decodedPath.split('/').filter(Boolean);
       if (segments.some((segment) => segment === '.' || segment === '..' || segment.includes('\\'))) {
         response.writeHead(400).end();
@@ -129,7 +137,7 @@ test('initial documents are styled without JavaScript and never paint before del
     '/docs/reference/route-graph/',
     '/docs/reference/static-output/',
   ]) {
-    const response = await noJsPage.goto(`${origin}${route}`, { waitUntil: 'load' });
+    const response = await noJsPage.goto(`${origin}${appUrl(route)}`, { waitUntil: 'load' });
     assert.equal(response?.status(), 200, `direct URL ${route} should load`);
     assert.equal(await response?.headerValue('cache-control'), 'no-cache', `${route} HTML should be revalidated rather than cached as immutable`);
     assert.equal(await noJsPage.locator('h1').count(), 1, `${route} should contain semantic page content without JavaScript`);
@@ -163,6 +171,16 @@ test('initial documents are styled without JavaScript and never paint before del
     }
   }
 
+  await noJsPage.goto(`${origin}${appUrl('/')}`, { waitUntil: 'load' });
+  await noJsPage.getByRole('link', { name: 'Documentation section' }).click();
+  assert.equal(new URL(noJsPage.url()).pathname, appUrl('/docs/'), 'authored navigation links preserve the configured base path without JavaScript');
+  assert.equal(await noJsPage.locator('h1').textContent(), 'Documentation home');
+
+  if (basePath) {
+    const outsideBaseResponse = await noJsContext.request.get(`${origin}/docs/`);
+    assert.equal(outsideBaseResponse.status(), 404, 'the fixture adapter maps only the configured base prefix to this output tree');
+  }
+
   const stylesheetResponse = await stylesheetResponsePromise;
   assert.equal(stylesheetResponse.status(), 200, 'the stylesheet is delivered to the browser');
   assert.equal(
@@ -183,21 +201,21 @@ test('initial documents are styled without JavaScript and never paint before del
   const manifest = JSON.parse(await readFile(path.join(outputDirectory, '.vite', 'manifest.json'), 'utf8'));
   const imageFile = manifest['src/assets/route-mark.svg']?.file;
   assert.match(imageFile ?? '', /^assets\/route-mark-.+\.svg$/, 'the CSS-referenced SVG should be emitted with a content hash');
-  const imageResponse = await noJsContext.request.get(`${origin}/${imageFile}`);
+  const imageResponse = await noJsContext.request.get(`${origin}${appUrl(`/${imageFile}`)}`);
   assert.equal(imageResponse.status(), 200, 'the browser context should be able to fetch the CSS-referenced hashed SVG');
   assert.match(imageResponse.headers()['content-type'] ?? '', /^image\/svg\+xml/);
   assert.equal(imageResponse.headers()['cache-control'], 'public, max-age=31536000, immutable');
-  const faviconResponse = await noJsContext.request.get(`${origin}/favicon.svg`);
+  const faviconResponse = await noJsContext.request.get(`${origin}${appUrl('/favicon.svg')}`);
   assert.equal(faviconResponse.status(), 200, 'the public favicon is copied to the build root');
   assert.match(faviconResponse.headers()['content-type'] ?? '', /^image\/svg\+xml/);
   assert.equal(faviconResponse.headers()['cache-control'], 'no-cache', 'the unhashed public URL is revalidated');
 
-  const missingAsset = await noJsContext.request.get(`${origin}/assets/route-mark-not-a-real-hash.svg`);
+  const missingAsset = await noJsContext.request.get(`${origin}${appUrl('/assets/route-mark-not-a-real-hash.svg')}`);
   assert.equal(missingAsset.status(), 404, 'a missing asset stays a real 404 instead of falling through to a page');
   assert.match(missingAsset.headers()['content-type'] ?? '', /^text\/html/);
   assert.equal(missingAsset.headers()['cache-control'], 'no-cache');
 
-  const missingResponse = await noJsPage.goto(`${origin}/docs/not-generated/`, { waitUntil: 'load' });
+  const missingResponse = await noJsPage.goto(`${origin}${appUrl('/docs/not-generated/')}`, { waitUntil: 'load' });
   assert.equal(missingResponse?.status(), 404, 'a valid dynamic pattern without a generated static output must return 404');
   assert.equal(await noJsPage.title(), 'Page not found | vjsRouter');
   assert.equal(await noJsPage.locator('h1').textContent(), 'This page isn’t here.');
@@ -207,7 +225,7 @@ test('initial documents are styled without JavaScript and never paint before del
     'rgb(243, 242, 233)',
     'the 404 document should use the normal render-blocking stylesheet',
   );
-  const missingHead = await noJsContext.request.head(`${origin}/docs/not-generated/`);
+  const missingHead = await noJsContext.request.head(`${origin}${appUrl('/docs/not-generated/')}`);
   assert.equal(missingHead.status(), 404, 'HEAD requests retain the same 404 status');
   assert.equal((await missingHead.body()).byteLength, 0, 'HEAD responses do not include the 404 document body');
 
@@ -223,7 +241,7 @@ test('initial documents are styled without JavaScript and never paint before del
   });
 
   try {
-    const navigation = paintPage.goto(`${origin}/`, { waitUntil: 'commit' });
+    const navigation = paintPage.goto(`${origin}${appUrl('/')}`, { waitUntil: 'commit' });
     await cssRequested;
     await new Promise((resolve) => setTimeout(resolve, 250));
     const earlyPaints = await paintPage.evaluate(() => performance.getEntriesByName('first-contentful-paint').length);

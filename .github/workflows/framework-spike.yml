@@ -67,6 +67,10 @@ jobs:
         run: |
           node scripts/build.mjs --css-framework bootstrap
           VJS_TEST_OUTPUT_DIR=dist-bootstrap VJS_TEST_CSS_FRAMEWORK=bootstrap node --test e2e/no-fouc.test.mjs
+      - name: Verify base-path URLs and assets in browser without JavaScript
+        run: |
+          node scripts/build.mjs --base-path /preview
+          VJS_TEST_OUTPUT_DIR=dist-basepath/preview VJS_TEST_BASE_PATH=/preview node --test e2e/no-fouc.test.mjs
 
   output-transaction:
     name: Output transaction · ${{ matrix.os }} · Node ${{ matrix.node }}

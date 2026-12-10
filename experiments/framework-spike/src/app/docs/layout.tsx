@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { appPath } from '../../lib/app-path';
 
 export const metadata = {
   titleTemplate: '%s | Docs',
@@ -10,8 +11,8 @@ export default function DocsLayout({ children }: { children: ReactNode }) {
   return (
     <section className="docs-frame">
       <aside aria-label="Documentation navigation">
-        <a href="/">vjsRouter</a>
-        <a href="/docs/">Docs home</a>
+        <a href={appPath('/')}>vjsRouter</a>
+        <a href={appPath('/docs/')}>Docs home</a>
       </aside>
       <div className="docs-content">{children}</div>
     </section>

@@ -14,6 +14,8 @@ The development server watches the configured pages and public directories. When
 
 If a change makes the project invalid, the server reports the issue in its terminal and temporarily responds with an unavailable page. Fix the reported problem and the page recovers when the project becomes valid again. The server does not replace your source files.
 
+Pages and public assets must be regular files inside their configured directories; symbolic links are not supported. Before serving a discovered page or asset, the server rechecks its path and opened file. If a file or nested directory is replaced with a symlink after startup, the server refuses that request instead of following the link outside the project. Restore a regular file/directory and check the project again. These checks are defense in depth, not an atomic filesystem lock against another process racing path changes.
+
 The reload client uses same-origin JavaScript and an EventSource connection. If your page sets a Content Security Policy, its `script-src` and `connect-src` policies must permit those same-origin development resources. Production builds do not include the development reload client.
 
 ## Choose another port or bind address

@@ -2,7 +2,7 @@
 
 The optional browser runtime composes a complete HTML page with a shared HTML layout at page load. It is for authors who can host ordinary HTML files but do not want to install Node.js, initialize a vjsRouter project, or run the CLI. It does not replace the vjsRouter CLI or the static-build workflow.
 
-> **Release status:** The optional browser runtime first shipped experimentally in v0.3.0; the current npm release is v0.3.1 and retains that experimental feature. The pinned jsDelivr URL below targets the v0.3.0 runtime artifact used in the demo's manual browser smoke test from the demo directory's own origin root. This does not guarantee availability on every network or hosting setup; keep production URLs version-pinned and verify the CDN response from your deployment environment.
+> **Release status:** The optional browser runtime first shipped experimentally in v0.3.0; the current npm release is v0.3.2 and retains that experimental feature. The pinned jsDelivr URL below targets the v0.3.0 runtime artifact used in the demo's manual browser smoke test from the demo directory's own origin root. This does not guarantee availability on every network or hosting setup; keep production URLs version-pinned and verify the CDN response from your deployment environment.
 
 This is an experimental feature, not a supported router or a replacement for the CLI's validation and build guarantees.
 

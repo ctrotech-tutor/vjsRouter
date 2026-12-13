@@ -2,6 +2,11 @@
 
 All notable changes to vjsRouter are documented here. Keep entries user-focused; add a release date only when it has been verified.
 
+## 0.3.2
+
+- Hardened development-server page and asset reads against symlinked paths introduced after project discovery; unsafe requests are rejected rather than served from outside the discovered source tree.
+- No CLI command, route, build-output, or browser-runtime behavior changed.
+
 ## 0.3.1
 
 - Corrected stale published-version information in the getting-started, CLI, and troubleshooting guides; starter examples now use the latest published CLI.

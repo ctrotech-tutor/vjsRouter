@@ -42,7 +42,7 @@ mkdir -p ../vjsrouter-package
 npm pack --pack-destination ../vjsrouter-package
 ```
 
-The package directory is placed beside the clone. Use the tarball filename printed by `npm pack` (for example, `vjsrouter-0.3.1.tgz` for this release). In PowerShell, create the folder with `New-Item -ItemType Directory -Force ../vjsrouter-package | Out-Null` instead of `mkdir -p`.
+The package directory is placed beside the clone. Use the tarball filename printed by `npm pack` (for example, `vjsrouter-0.3.2.tgz` for this release). In PowerShell, create the folder with `New-Item -ItemType Directory -Force ../vjsrouter-package | Out-Null` instead of `mkdir -p`.
 
 Create a sibling site directory, initialize it, and install the tarball (in PowerShell, use `New-Item -ItemType Directory field-notes` followed by `Set-Location field-notes`):
 
@@ -50,7 +50,7 @@ Create a sibling site directory, initialize it, and install the tarball (in Powe
 mkdir field-notes
 cd field-notes
 npm init -y
-npm install --save-dev ../vjsrouter-package/vjsrouter-0.3.1.tgz
+npm install --save-dev ../vjsrouter-package/vjsrouter-0.3.2.tgz
 ```
 
 ## Create the pages

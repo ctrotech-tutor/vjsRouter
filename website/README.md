@@ -43,6 +43,6 @@ Vercel's automatic Git deployment creation is currently disabled for this projec
 
 1. Pull the merged `main` commit and run the local checks above.
 2. From the Vercel-linked `website` project, start a Production deployment with the authenticated Vercel dashboard or CLI.
-3. Confirm the deployment is Ready and verify `/`, `/docs/`, a recently changed guide, and a deliberately missing path on `https://vjsrouter.vercel.app/`.
+3. Confirm the deployment is Ready and verify `/`, `/docs/`, a recently changed guide, the sitemap, robots file, and a deliberately missing path on `https://vjsrouter.vercel.app/`. Check that the home release banner and footer match the root `package.json` version; the base-path verification script enforces this for local builds.
 
 Do not promote an unreviewed Preview build to Production. Keep `DOCS_BASE=/` and `DOCS_SITE=https://vjsrouter.vercel.app` for the public deployment. `DOCS_BASE` is overridden in the isolated base-path checks; `DOCS_SITE` can be changed only when the canonical production domain changes.

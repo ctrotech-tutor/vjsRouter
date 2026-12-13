@@ -2,6 +2,11 @@
 
 All notable changes to vjsRouter are documented here. Keep entries user-focused; add a release date only when it has been verified.
 
+## 0.3.1
+
+- Corrected stale published-version information in the getting-started, CLI, and troubleshooting guides; starter examples now use the latest published CLI.
+- No CLI or runtime behavior changed.
+
 ## 0.3.0
 
 - Added an experimental, opt-in browser runtime for composing complete HTML pages into a same-origin shared layout without the CLI or a build step.

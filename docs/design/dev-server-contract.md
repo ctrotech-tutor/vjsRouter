@@ -14,8 +14,8 @@ This document records the current local development-server behavior. The server 
 
 ## Pages and assets
 
-- Valid pages and assets are resolved through the discovered site manifest; request paths are not directly mapped to arbitrary filesystem paths.
-- Asset responses include `X-Content-Type-Options: nosniff`. Ordinary assets stream from an opened file handle with backpressure. For these files, `HEAD` uses the opened handle's file size without reading the body.
+- Valid pages and assets are resolved through the discovered site manifest; request paths are not directly mapped to arbitrary filesystem paths. Before reading a discovered source, the server rechecks each source-path component and opens only a regular file; symlinked directories/files introduced after discovery are rejected rather than followed.
+- Asset responses include `X-Content-Type-Options: nosniff`. Ordinary assets stream from the verified opened file handle with backpressure. For these files, `HEAD` uses the opened handle's file size without reading the body.
 - Non-root-base CSS is rewritten before serving and remains buffered so the URL transformation can determine the output bytes and `Content-Length`.
 - A missing/unreadable asset before headers are sent returns `500`. A stream failure or length mismatch after headers are sent aborts the response rather than attempting to send a second status.
 - An invalid project update returns `503` for ordinary page and asset requests until the project validates again. The development client and event stream remain available so the browser can recover. Expected `UserError`s retain their code and JSON context in the watcher's local `state.error`/CLI log; the generic browser page does not include diagnostic details.
@@ -39,6 +39,7 @@ This document records the current local development-server behavior. The server 
 
 - The default bind host is loopback. Binding to another interface is an explicit development configuration choice.
 - Streaming pins an opened file across path replacement and checks that the delivered byte count matches the advertised length. It does not create a content snapshot: same-size in-place modifications during transfer may affect the bytes read.
+- Source-path revalidation rejects ordinary symlink and replacement changes between discovery and access. It is defense in depth, not an OS-wide atomic path-resolution guarantee against an unrelated process racing path components after validation.
 - The 8 KiB request-target cap, 16 KiB parser cap, 64-active-ordinary-request cap, 64-stream cap, and 256-connection ceiling are conservative implementation limits, not negotiated protocol values. The timeout values are also explicit implementation policy. Changes to any limit or timeout must update the integration tests and this contract.
 - The connection ceiling applies to accepted sockets in one Node.js server process. The operating-system listen backlog and incoming connection attempts before acceptance are outside the application-level limit.
 - Behavior still depends on the supported Node.js HTTP/filesystem implementation. Provider hosting, production caching, compression, range requests, and deployment routing are outside this contract.

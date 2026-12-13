@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs';
-import { open, readFile } from 'node:fs/promises';
+import { openProjectFile, readProjectFile } from '../fs/project-file.ts';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import path from 'node:path';
@@ -103,13 +103,12 @@ async function sendAsset(
   response: ServerResponse,
   headOnly: boolean,
 ): Promise<void> {
-  const assetPath = path.join(publicDirectory, asset.source);
   const extension = path.extname(asset.source).toLowerCase();
   const contentType = contentTypes[extension] ?? 'application/octet-stream';
   if (extension === '.css' && basePath !== '/') {
     let source: Buffer;
     try {
-      source = await readFile(assetPath);
+      source = Buffer.from(await readProjectFile(publicDirectory, asset.source));
     } catch (error) {
       throw projectAssetReadFailure(asset, 'read-css', error);
     }
@@ -125,7 +124,7 @@ async function sendAsset(
 
   let file;
   try {
-    file = await open(assetPath, 'r');
+    file = await openProjectFile(publicDirectory, asset.source);
   } catch (error) {
     throw projectAssetReadFailure(asset, 'open', error);
   }

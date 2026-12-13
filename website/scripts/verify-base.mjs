@@ -17,6 +17,7 @@ const build = spawnSync('npm', ['run', 'build'], {
 if (build.status !== 0) process.exit(build.status ?? 1);
 
 const dist = path.join(root, 'dist');
+const productManifest = JSON.parse(fs.readFileSync(path.resolve(root, '../package.json'), 'utf8'));
 const routeFiles = [
   'index.html',
   '404.html',
@@ -35,6 +36,12 @@ const routeFiles = [
 ];
 for (const relative of routeFiles) {
   if (!fs.existsSync(path.join(dist, relative))) throw new Error(`Missing built route: ${relative}`);
+}
+const homePage = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+const expectedReleaseLine = `vjsrouter ${productManifest.version} is on npm.`;
+const expectedFooterVersion = `MIT licensed · v${productManifest.version}`;
+if (!homePage.includes(expectedReleaseLine) || !homePage.includes(expectedFooterVersion)) {
+  throw new Error(`Home page release copy must reflect package.json version ${productManifest.version}.`);
 }
 for (const endpoint of ['sitemap.xml', 'robots.txt', 'search-index.json', 'llms.txt']) {
   if (!fs.existsSync(path.join(dist, endpoint))) throw new Error(`Missing generated endpoint: ${endpoint}`);

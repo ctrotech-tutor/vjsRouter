@@ -240,7 +240,6 @@ test('logs structured project-read diagnostics for unavailable page and asset so
   assert.ok(address && typeof address === 'object');
   const pagePath = path.join(root, 'src', 'pages', 'index.html');
   const assetPath = path.join(root, 'public', 'assets', 'site.css');
-  const originalReadFile = fsPromises.readFile;
   const originalOpen = fsPromises.open;
   const logLines = [];
   const originalConsoleError = console.error;
@@ -248,9 +247,9 @@ test('logs structured project-read diagnostics for unavailable page and asset so
 
   try {
     const pageReadFailure = Object.assign(new Error('Injected page read denial'), { code: 'EACCES' });
-    fsPromises.readFile = async (target, ...args) => {
+    fsPromises.open = async (target, ...args) => {
       if (path.resolve(target) === pagePath) throw pageReadFailure;
-      return originalReadFile(target, ...args);
+      return originalOpen(target, ...args);
     };
     syncBuiltinESMExports();
     const pageResponse = await fetch(`http://127.0.0.1:${address.port}/`);
@@ -286,9 +285,9 @@ test('logs structured project-read diagnostics for unavailable page and asset so
     assert.ok(cssAddress && typeof cssAddress === 'object');
     const cssPath = path.join(cssRoot, 'public', 'assets', 'site.css');
     const cssReadFailure = Object.assign(new Error('Injected transformed CSS read denial'), { code: 'EACCES' });
-    fsPromises.readFile = async (target, ...args) => {
+    fsPromises.open = async (target, ...args) => {
       if (path.resolve(target) === cssPath) throw cssReadFailure;
-      return originalReadFile(target, ...args);
+      return originalOpen(target, ...args);
     };
     syncBuiltinESMExports();
     const cssResponse = await fetch(`http://127.0.0.1:${cssAddress.port}/docs/assets/site.css`);
@@ -298,7 +297,8 @@ test('logs structured project-read diagnostics for unavailable page and asset so
       line.includes('"operation":"read-css"') && line.includes('EACCES: Injected transformed CSS read denial')));
 
     logLines.length = 0;
-    fsPromises.readFile = originalReadFile;
+    fsPromises.open = originalOpen;
+    syncBuiltinESMExports();
     await writeFile(path.join(cssRoot, 'src', 'pages', 'index.html'), '<h1>Broken page</h1>');
     const invalidPageResponse = await fetch(`http://127.0.0.1:${cssAddress.port}/docs/`);
     assert.equal(invalidPageResponse.status, 500);
@@ -307,7 +307,6 @@ test('logs structured project-read diagnostics for unavailable page and asset so
       line.includes('Could not compose index.html with _layout.html') &&
       line.includes('INVALID_HTML: Page must be a complete HTML document')), logLines.join('\n'));
   } finally {
-    fsPromises.readFile = originalReadFile;
     fsPromises.open = originalOpen;
     console.error = originalConsoleError;
     syncBuiltinESMExports();
@@ -2210,6 +2209,46 @@ test('rejects file-versus-directory output collisions', async (t) => {
   const root = await makeProject(t);
   await writeFile(path.join(root, 'public', 'about'), 'not a directory');
   await assert.rejects(checkSite(root), /conflicts with file/);
+});
+
+test('does not serve source files through symlinked directories replaced after discovery', async (t) => {
+  const root = await makeProject(t);
+  await writeFile(path.join(root, 'vjsrouter.config.json'), JSON.stringify({ basePath: '/docs/' }));
+  const manifest = await checkSite(root);
+  const externalRoot = await mkdtemp(path.join(os.tmpdir(), 'vjsrouter-external-'));
+  t.after(() => rm(externalRoot, { recursive: true, force: true }));
+  const externalPages = path.join(externalRoot, 'pages');
+  const externalAssets = path.join(externalRoot, 'assets');
+  await mkdir(externalPages);
+  await mkdir(externalAssets);
+  await writeFile(path.join(externalPages, 'index.html'), page('External secret', '<h1>EXTERNAL PAGE SECRET</h1>'));
+  await writeFile(path.join(externalAssets, 'site.css'), '/* EXTERNAL ASSET SECRET */');
+
+  const aboutDirectory = path.join(root, 'src', 'pages', 'about');
+  await rm(aboutDirectory, { recursive: true });
+  await symlink(externalPages, aboutDirectory, process.platform === 'win32' ? 'junction' : 'dir');
+  const publicAssetsDirectory = path.join(root, 'public', 'assets');
+  await rm(publicAssetsDirectory, { recursive: true });
+  await symlink(externalAssets, publicAssetsDirectory, process.platform === 'win32' ? 'junction' : 'dir');
+
+  const server = await startDevServer(new DevSiteState(manifest), { host: '127.0.0.1', port: 0 });
+  t.after(() => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const base = `http://127.0.0.1:${address.port}`;
+  const originalConsoleError = console.error;
+  console.error = () => {};
+  try {
+    const pageResponse = await fetch(`${base}/docs/about/`);
+    assert.equal(pageResponse.status, 500);
+    assert.doesNotMatch(await pageResponse.text(), /EXTERNAL PAGE SECRET/);
+
+    const assetResponse = await fetch(`${base}/docs/assets/site.css`);
+    assert.equal(assetResponse.status, 500);
+    assert.doesNotMatch(await assetResponse.text(), /EXTERNAL ASSET SECRET/);
+  } finally {
+    console.error = originalConsoleError;
+  }
 });
 
 test('serves pages, redirects, assets, 404s, and method errors from the shared manifest', async (t) => {

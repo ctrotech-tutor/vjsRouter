@@ -240,7 +240,6 @@ test('logs structured project-read diagnostics for unavailable page and asset so
   assert.ok(address && typeof address === 'object');
   const pagePath = path.join(root, 'src', 'pages', 'index.html');
   const assetPath = path.join(root, 'public', 'assets', 'site.css');
-  const originalReadFile = fsPromises.readFile;
   const originalOpen = fsPromises.open;
   const logLines = [];
   const originalConsoleError = console.error;
@@ -248,9 +247,9 @@ test('logs structured project-read diagnostics for unavailable page and asset so
 
   try {
     const pageReadFailure = Object.assign(new Error('Injected page read denial'), { code: 'EACCES' });
-    fsPromises.readFile = async (target, ...args) => {
+    fsPromises.open = async (target, ...args) => {
       if (path.resolve(target) === pagePath) throw pageReadFailure;
-      return originalReadFile(target, ...args);
+      return originalOpen(target, ...args);
     };
     syncBuiltinESMExports();
     const pageResponse = await fetch(`http://127.0.0.1:${address.port}/`);
@@ -286,9 +285,9 @@ test('logs structured project-read diagnostics for unavailable page and asset so
     assert.ok(cssAddress && typeof cssAddress === 'object');
     const cssPath = path.join(cssRoot, 'public', 'assets', 'site.css');
     const cssReadFailure = Object.assign(new Error('Injected transformed CSS read denial'), { code: 'EACCES' });
-    fsPromises.readFile = async (target, ...args) => {
+    fsPromises.open = async (target, ...args) => {
       if (path.resolve(target) === cssPath) throw cssReadFailure;
-      return originalReadFile(target, ...args);
+      return originalOpen(target, ...args);
     };
     syncBuiltinESMExports();
     const cssResponse = await fetch(`http://127.0.0.1:${cssAddress.port}/docs/assets/site.css`);
@@ -298,7 +297,8 @@ test('logs structured project-read diagnostics for unavailable page and asset so
       line.includes('"operation":"read-css"') && line.includes('EACCES: Injected transformed CSS read denial')));
 
     logLines.length = 0;
-    fsPromises.readFile = originalReadFile;
+    fsPromises.open = originalOpen;
+    syncBuiltinESMExports();
     await writeFile(path.join(cssRoot, 'src', 'pages', 'index.html'), '<h1>Broken page</h1>');
     const invalidPageResponse = await fetch(`http://127.0.0.1:${cssAddress.port}/docs/`);
     assert.equal(invalidPageResponse.status, 500);
@@ -307,7 +307,6 @@ test('logs structured project-read diagnostics for unavailable page and asset so
       line.includes('Could not compose index.html with _layout.html') &&
       line.includes('INVALID_HTML: Page must be a complete HTML document')), logLines.join('\n'));
   } finally {
-    fsPromises.readFile = originalReadFile;
     fsPromises.open = originalOpen;
     console.error = originalConsoleError;
     syncBuiltinESMExports();
@@ -1526,6 +1525,121 @@ test('refuses a pre-existing build lock without touching the current output', as
   assert.equal(await readFile(path.join(lock, 'owner.json'), 'utf8'), JSON.stringify({ pid: 123, startedAt: 'interrupted' }));
 });
 
+test('inspects interrupted build state and safely restores a missing previous output', async (t) => {
+  const root = await makeProject(t);
+  const output = path.join(root, 'dist');
+  const lock = path.join(root, '.vjsrouter-build-lock-dist');
+  const backup = path.join(root, '.vjsrouter-backup-00000000-0000-4000-8000-000000000001');
+  const staging = path.join(root, '.vjsrouter-build-recovery-test');
+  await mkdir(lock);
+  await mkdir(backup);
+  await mkdir(staging);
+  await writeFile(path.join(backup, 'previous.txt'), 'previous known-good output');
+  await writeFile(path.join(staging, 'index.html'), 'incomplete candidate output');
+  await writeFile(path.join(lock, 'transaction.json'), JSON.stringify({
+    phase: 'promotion-prepared',
+    outputDirectory: output,
+    stagingDirectory: staging,
+    backupDirectory: backup,
+    previousOutputExists: true,
+  }));
+
+  const inspected = runCli(root, ['recover']);
+  assert.ifError(inspected.error);
+  assert.equal(inspected.status, 0, inspected.stderr);
+  assert.match(inspected.stdout, /Configured output: .*missing/);
+  assert.match(inspected.stdout, /--restore-previous --confirm-no-build/);
+  await assert.rejects(lstat(output), { code: 'ENOENT' });
+  await readFile(path.join(backup, 'previous.txt'), 'utf8');
+  await readFile(path.join(staging, 'index.html'), 'utf8');
+  await readFile(path.join(lock, 'transaction.json'), 'utf8');
+
+  const unconfirmed = runCli(root, ['recover', '--restore-previous']);
+  assert.ifError(unconfirmed.error);
+  assert.equal(unconfirmed.status, 1);
+  assert.match(unconfirmed.stderr, /--confirm-no-build/);
+  await assert.rejects(lstat(output), { code: 'ENOENT' });
+
+  const restored = runCli(root, ['recover', '--restore-previous', '--confirm-no-build']);
+  assert.ifError(restored.error);
+  assert.equal(restored.status, 0, restored.stderr);
+  assert.match(restored.stdout, /Restored the previous output/);
+  assert.match(restored.stdout, /\.vjsrouter-recovered-lock-/);
+  assert.equal(await readFile(path.join(output, 'previous.txt'), 'utf8'), 'previous known-good output');
+  await assert.rejects(lstat(backup), { code: 'ENOENT' });
+  await readFile(path.join(staging, 'index.html'), 'utf8');
+  await assert.rejects(lstat(lock), { code: 'ENOENT' });
+
+  await buildSite(root);
+  assert.match(await readFile(path.join(output, 'index.html'), 'utf8'), /<h1>Home page<\/h1>/);
+});
+
+test('keeps current output and archives stale lock metadata without deleting backup or staging trees', async (t) => {
+  const root = await makeProject(t);
+  const output = path.join(root, 'dist');
+  const lock = path.join(root, '.vjsrouter-build-lock-dist');
+  const backup = path.join(root, '.vjsrouter-backup-00000000-0000-4000-8000-000000000002');
+  const staging = path.join(root, '.vjsrouter-build-recovery-test');
+  await mkdir(output);
+  await mkdir(lock);
+  await mkdir(backup);
+  await mkdir(staging);
+  await writeFile(path.join(output, 'current.txt'), 'current output');
+  await writeFile(path.join(backup, 'previous.txt'), 'previous output');
+  await writeFile(path.join(staging, 'candidate.txt'), 'staged output');
+  await writeFile(path.join(lock, 'transaction.json'), JSON.stringify({
+    phase: 'promotion-prepared',
+    outputDirectory: output,
+    stagingDirectory: staging,
+    backupDirectory: backup,
+    previousOutputExists: true,
+  }));
+
+  const refusedRestore = runCli(root, ['recover', '--restore-previous', '--confirm-no-build']);
+  assert.ifError(refusedRestore.error);
+  assert.equal(refusedRestore.status, 1);
+  assert.match(refusedRestore.stderr, /refusing to overwrite it/);
+  assert.equal(await readFile(path.join(output, 'current.txt'), 'utf8'), 'current output');
+  await readFile(path.join(backup, 'previous.txt'), 'utf8');
+  await readFile(path.join(staging, 'candidate.txt'), 'utf8');
+  await readFile(path.join(lock, 'transaction.json'), 'utf8');
+
+  const kept = runCli(root, ['recover', '--keep-current', '--confirm-no-build']);
+  assert.ifError(kept.error);
+  assert.equal(kept.status, 0, kept.stderr);
+  assert.match(kept.stdout, /Kept the current output/);
+  assert.equal(await readFile(path.join(output, 'current.txt'), 'utf8'), 'current output');
+  await readFile(path.join(backup, 'previous.txt'), 'utf8');
+  await readFile(path.join(staging, 'candidate.txt'), 'utf8');
+  await assert.rejects(lstat(lock), { code: 'ENOENT' });
+  const archiveMatch = kept.stdout.match(/Archived the lock metadata at (.+);/);
+  assert.ok(archiveMatch?.[1]);
+  await readFile(path.join(archiveMatch[1], 'transaction.json'), 'utf8');
+});
+
+test('refuses unsafe recovery metadata without changing lock or output', async (t) => {
+  const root = await makeProject(t);
+  const output = path.join(root, 'dist');
+  const lock = path.join(root, '.vjsrouter-build-lock-dist');
+  await mkdir(output);
+  await mkdir(lock);
+  await writeFile(path.join(output, 'current.txt'), 'preserve current output');
+  await writeFile(path.join(lock, 'transaction.json'), JSON.stringify({
+    phase: 'promotion-prepared',
+    outputDirectory: output,
+    stagingDirectory: path.join(root, '..', 'outside-staging'),
+    backupDirectory: path.join(root, '.vjsrouter-backup-00000000-0000-4000-8000-000000000003'),
+    previousOutputExists: true,
+  }));
+
+  const refused = runCli(root, ['recover', '--keep-current', '--confirm-no-build']);
+  assert.ifError(refused.error);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /paths outside the configured output transaction/);
+  assert.equal(await readFile(path.join(output, 'current.txt'), 'utf8'), 'preserve current output');
+  await readFile(path.join(lock, 'transaction.json'), 'utf8');
+});
+
 test('classifies read denials during captured page and asset fingerprint verification', async (t) => {
   const originalLstat = fsPromises.lstat;
   try {
@@ -2210,6 +2324,46 @@ test('rejects file-versus-directory output collisions', async (t) => {
   const root = await makeProject(t);
   await writeFile(path.join(root, 'public', 'about'), 'not a directory');
   await assert.rejects(checkSite(root), /conflicts with file/);
+});
+
+test('does not serve source files through symlinked directories replaced after discovery', async (t) => {
+  const root = await makeProject(t);
+  await writeFile(path.join(root, 'vjsrouter.config.json'), JSON.stringify({ basePath: '/docs/' }));
+  const manifest = await checkSite(root);
+  const externalRoot = await mkdtemp(path.join(os.tmpdir(), 'vjsrouter-external-'));
+  t.after(() => rm(externalRoot, { recursive: true, force: true }));
+  const externalPages = path.join(externalRoot, 'pages');
+  const externalAssets = path.join(externalRoot, 'assets');
+  await mkdir(externalPages);
+  await mkdir(externalAssets);
+  await writeFile(path.join(externalPages, 'index.html'), page('External secret', '<h1>EXTERNAL PAGE SECRET</h1>'));
+  await writeFile(path.join(externalAssets, 'site.css'), '/* EXTERNAL ASSET SECRET */');
+
+  const aboutDirectory = path.join(root, 'src', 'pages', 'about');
+  await rm(aboutDirectory, { recursive: true });
+  await symlink(externalPages, aboutDirectory, process.platform === 'win32' ? 'junction' : 'dir');
+  const publicAssetsDirectory = path.join(root, 'public', 'assets');
+  await rm(publicAssetsDirectory, { recursive: true });
+  await symlink(externalAssets, publicAssetsDirectory, process.platform === 'win32' ? 'junction' : 'dir');
+
+  const server = await startDevServer(new DevSiteState(manifest), { host: '127.0.0.1', port: 0 });
+  t.after(() => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const base = `http://127.0.0.1:${address.port}`;
+  const originalConsoleError = console.error;
+  console.error = () => {};
+  try {
+    const pageResponse = await fetch(`${base}/docs/about/`);
+    assert.equal(pageResponse.status, 500);
+    assert.doesNotMatch(await pageResponse.text(), /EXTERNAL PAGE SECRET/);
+
+    const assetResponse = await fetch(`${base}/docs/assets/site.css`);
+    assert.equal(assetResponse.status, 500);
+    assert.doesNotMatch(await assetResponse.text(), /EXTERNAL ASSET SECRET/);
+  } finally {
+    console.error = originalConsoleError;
+  }
 });
 
 test('serves pages, redirects, assets, 404s, and method errors from the shared manifest', async (t) => {

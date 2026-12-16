@@ -57,4 +57,4 @@ node compose.mjs examples/_layout.html examples/about.html
 
 ## Verification boundary
 
-The product suite has 70 tests in the latest local verification; the configured CI matrix runs Node.js 22.18 and 24 across Linux, macOS, and Windows. The HTML fixtures are representative regression coverage, not a claim of exhaustive standards conformance or browser validation. The tool does not run a browser for composition tests because layout composition is a build-time transformation and there is no client-side navigation runtime.
+At the time of this 2026-12-06 spike, the product suite had 70 tests; that is a historical count, not the current suite size. The configured CI matrix runs Node.js 22.18 and 24 across Linux, macOS, and Windows. The HTML fixtures are representative regression coverage, not a claim of exhaustive standards conformance or browser validation. Layout-composition tests exercise the build-time transformation with HTML fixtures; browser E2E coverage for the optional experimental browser runtime is separate and does not establish exhaustive standards conformance.

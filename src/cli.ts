@@ -3,6 +3,7 @@ import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
 import { buildSite, checkSite } from './build/build.ts';
+import { runBuildRecovery } from './build/recover.ts';
 import { startDevServer } from './dev-server/server.ts';
 import { startSiteWatcher } from './dev-server/watch.ts';
 import { UserError } from './errors.ts';
@@ -15,6 +16,7 @@ Commands:
   dev               Check the project and start the local server
   build             Write a static site to dist/
   check             Validate routes and page composition
+  recover           Inspect or safely recover an interrupted build
   help              Show this message
 
 Options:
@@ -114,9 +116,14 @@ async function main(): Promise<void> {
     await runInit(extra);
     return;
   }
-  if (extra.length > 0) throw cliUsageError(`Unexpected argument: ${extra[0]}.`, { argument: extra[0] ?? '' });
 
   const projectRoot = path.resolve(process.cwd());
+  if (command === 'recover') {
+    await runBuildRecovery(extra, projectRoot);
+    return;
+  }
+  if (extra.length > 0) throw cliUsageError(`Unexpected argument: ${extra[0]}.`, { argument: extra[0] ?? '' });
+
   if (command === 'check') {
     const manifest = await checkSite(projectRoot);
     console.log(`Checked ${manifest.routes.length} routes and ${manifest.assets.length} public files.`);

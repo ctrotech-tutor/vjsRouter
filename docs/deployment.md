@@ -4,11 +4,11 @@ A production build is a directory of static files. The host does not need vjsRou
 
 ## Build and inspect the output
 
-From the site root:
+From the site root, run the CLI directly; npm script aliases are optional:
 
 ```sh
-npm run check
-npm run build
+npx vjsrouter check
+npx vjsrouter build
 ```
 
 The output directory is `dist/` by default, or the directory selected by `outputDirectory` in `vjsrouter.config.json`. Inspect the generated files before deploying:
@@ -56,8 +56,8 @@ The vjsRouter documentation website is a separate Astro project deployed from th
 
 ## Pre-deploy checklist
 
-- [ ] `npm run check` succeeds.
-- [ ] `npm run build` succeeds and writes to the configured output directory.
+- [ ] `npx vjsrouter check` succeeds.
+- [ ] `npx vjsrouter build` succeeds and writes to the configured output directory.
 - [ ] The host publishes that output directory, not the repository root.
 - [ ] The host serves a nested directory index when its URL is loaded directly.
 - [ ] Root-relative links work at the chosen base path.

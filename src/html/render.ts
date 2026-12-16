@@ -1,6 +1,5 @@
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { UserError } from '../errors.ts';
+import { readProjectFile } from '../fs/project-file.ts';
 import type { SiteManifest } from '../types.ts';
 import { composeLayout, validateHtmlPage } from './compose.ts';
 
@@ -12,7 +11,7 @@ export async function renderSourcePage(
   readPageSource?: PageSourceReader,
 ): Promise<string> {
   const pagesDirectory = manifest.pagesDirectory;
-  const readSource = readPageSource ?? ((relativePath: string) => readFile(path.join(pagesDirectory, relativePath), 'utf8'));
+  const readSource = readPageSource ?? ((relativePath: string) => readProjectFile(pagesDirectory, relativePath));
   let pageSource: string;
   try {
     pageSource = await readSource(source);
@@ -70,7 +69,7 @@ export async function renderNotFound(
   const fallback = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Page not found</title></head><body><main><h1>Page not found</h1></main></body></html>';
   if (!manifest.layout) return fallback;
 
-  const readSource = readPageSource ?? ((relativePath: string) => readFile(path.join(manifest.pagesDirectory, relativePath), 'utf8'));
+  const readSource = readPageSource ?? ((relativePath: string) => readProjectFile(manifest.pagesDirectory, relativePath));
   let layoutSource: string;
   try {
     layoutSource = await readSource(manifest.layout);

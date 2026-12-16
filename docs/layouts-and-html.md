@@ -4,7 +4,7 @@ vjsRouter works with full HTML documents, not template fragments. This keeps eve
 
 ## Requirements for a page
 
-Every route page must be named `index.html` and contain a doctype, `<html>`, `<head>`, `<body>`, and exactly one `<title>` in the document head.
+Every route page must be named `index.html` and contain a doctype, `<html>`, `<head>`, and `<body>`. Without a shared layout, the page must contain exactly one `<title>` in its head. With a shared layout, the page and layout may each have at most one title, and the composed document must have exactly one title; a layout title can supply it when the page omits one.
 
 ```html
 <!doctype html>

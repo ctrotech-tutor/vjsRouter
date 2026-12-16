@@ -2,7 +2,7 @@
 
 The optional browser runtime composes a complete HTML page with a shared HTML layout at page load. It is for authors who can host ordinary HTML files but do not want to install Node.js, initialize a vjsRouter project, or run the CLI. It does not replace the vjsRouter CLI or the static-build workflow.
 
-> **Release status:** vjsRouter 0.3.0, which includes the experimental browser runtime, is published on npm. The version-pinned jsDelivr URL below has been exercised successfully in the demo's manual browser smoke test when served from the demo directory's own origin root. This does not guarantee availability on every network or hosting setup; keep the URL pinned and verify it from your deployment environment.
+> **Release status:** The optional browser runtime first shipped experimentally in v0.3.0; the current npm release is v0.3.2 and retains that experimental feature. The pinned jsDelivr URL below targets the v0.3.0 runtime artifact used in the demo's manual browser smoke test from the demo directory's own origin root. This does not guarantee availability on every network or hosting setup; keep production URLs version-pinned and verify the CDN response from your deployment environment.
 
 This is an experimental feature, not a supported router or a replacement for the CLI's validation and build guarantees.
 
@@ -70,7 +70,7 @@ The page's `script-src` must permit the CDN origin used for the module script. T
 
 ## Before deploying
 
-1. Confirm that v0.3.0 is published on npm and the pinned CDN URL returns the module with a JavaScript MIME type and usable cross-origin module headers.
+1. Confirm that the pinned `vjsrouter@0.3.0` runtime artifact is published on npm and its CDN URL returns the module with a JavaScript MIME type and usable cross-origin module headers.
 2. Test a direct page URL and a nested route on the actual host; verify that each page and the layout load directly.
 3. Test with JavaScript disabled, the layout unavailable, and the browser network offline; each page should remain readable.
 4. Click ordinary links, refresh deep links, and test back/forward. These should be normal full-document navigations.

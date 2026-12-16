@@ -24,6 +24,7 @@ This document records how expected project/CLI/runtime failures are classified a
 | `PROJECT_READ_FAILED` | Config, discovery, render, check/build, dev serving | A source/config/tree read or inspection failed for a reason other than a known source-snapshot change. Context identifies the source/path, role, and operation where available. |
 | `BUILD_OUTPUT_CONFLICT` | Build validation | Unsafe output path, collision, or output target with an incompatible filesystem type. |
 | `BUILD_LOCKED` | Build transaction | An exclusive output lock already exists; no automatic stale-lock decision is made. |
+| `BUILD_RECOVERY` | Build recovery CLI | Recovery metadata is invalid/ambiguous, a selected action is unsafe, or explicit confirmation that no build is active is missing. |
 | `BUILD_INPUT_CHANGED` | Build snapshot | A consumed/discovered input changed or vanished before the build could safely promote output. Existing output is preserved. |
 | `BUILD_FAILED` | Build transaction | Staging, lock, promotion, rollback, or cleanup operation failed; context identifies the operation and recovery paths where relevant. |
 

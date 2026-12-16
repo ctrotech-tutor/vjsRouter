@@ -2,7 +2,7 @@
 
 A static-first tool for organizing ordinary HTML sites: file-based page routes, a local development server, and static builds, with no required browser-side router.
 
-> **Release:** `vjsrouter@0.3.0` is published on npm. It includes the experimental, opt-in browser layout runtime as well as the CLI, `init` scaffolder, generic starter, and current guide set. Browser mode is a separate workflow from the CLI; see the [browser runtime guide](docs/browser-runtime.md) for its limits and CDN setup.
+> **Release:** The latest published npm release includes the CLI, `init` scaffolder, generic starter, and experimental, opt-in browser layout runtime. Browser mode is a separate workflow from the CLI; see the [browser runtime guide](docs/browser-runtime.md) for its limits and CDN setup.
 
 ## Use vjsRouter
 

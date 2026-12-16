@@ -4,11 +4,11 @@ This is the current maintainer handoff, checked against the merged `main` source
 
 ## Current release
 
-- **npm:** `vjsrouter@0.3.2` is the `latest` release. Its npm registry metadata identifies merged `main` commit `824502f69e79e3ef02ec7ea8a1c3c5c084b064f6`; the matching GitHub Release `v0.3.2` is published.
-- **Release scope:** v0.3.2 hardens development-server page and asset reads against symlinked paths introduced after project discovery. This is defense in depth, not an operating-system-wide atomic guarantee against a hostile concurrent filesystem writer.
-- **Product:** vjsRouter is a static-first CLI for organizing ordinary HTML pages. It checks projects, serves routes during development, and builds portable static files; it does not require a browser-side router or framework.
+- **npm:** `vjsrouter@0.4.0` is the `latest` release. Its npm registry metadata identifies merged `main` commit `187c5d8c50536ba89d9cf0cea4d870ea6ca23081`; the matching GitHub Release `v0.4.0` is published with Trusted Publishing provenance.
+- **Release scope:** v0.4.0 adds `vjsrouter recover` for inspecting interrupted build transactions, restoring a recorded previous output when the output path is missing, or archiving lock metadata while keeping the current output. Mutations require explicit no-build confirmation; ambiguous paths are refused and staging/backup trees are preserved.
+- **Product:** vjsRouter is a static-first CLI for organizing ordinary HTML pages. It checks projects, serves routes during development, builds portable static files, and now offers explicit interrupted-build recovery; it does not require a browser-side router or framework.
 - **Browser runtime:** the optional shared-layout runtime first shipped experimentally in v0.3.0. It remains experimental and is separate from the supported CLI workflow. The public browser guide intentionally pins its example to the v0.3.0 CDN artifact used in a manual demo smoke test; local browser E2E coverage does not establish CDN/provider compatibility.
-- **Documentation site:** the production deployment for the same merged commit is `READY`, its `vjsrouter.vercel.app` alias is assigned, and the live homepage and updated development-server and browser-runtime guides were checked after deployment.
+- **Documentation site:** automatic Vercel Git deployments are disabled. After updating the version-sensitive guides, deploy the merged `main` source to Production and verify the `vjsrouter.vercel.app` alias, rendered homepage/version, and changed guide; do not assume npm publication updated the site.
 
 ## Public documentation and website
 

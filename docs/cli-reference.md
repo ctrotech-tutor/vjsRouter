@@ -1,6 +1,6 @@
 # CLI reference
 
-> **Current release:** The latest published npm release includes `init` and the built-in starter. Use `vjsrouter@latest` to run the current release.
+> **Current release:** `vjsrouter@0.4.0` is published on npm and includes `init`, the built-in starter, and `recover`. Use `vjsrouter@latest` to run it.
 
 The `vjsrouter` executable runs from the current working directory. For a new site, start with [`vjsrouter init`](getting-started.md#start-a-new-site-with-the-scaffolder): it creates the starter files, adds the local dependency and familiar npm scripts, and installs dependencies unless you pass `--no-install`.
 

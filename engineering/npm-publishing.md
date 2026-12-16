@@ -1,30 +1,25 @@
 # npm release runbook (internal)
 
-`vjsrouter@0.1.0` and `vjsrouter@0.2.0` are published. The npm registry reports `0.2.0` as latest, and a clean registry consumer installed it, scaffolded a site, and passed `check` and `build`. A GitHub Release `v0.2.0` and matching release-workflow run were not found during verification, so do not claim that the automated workflow published `0.2.0`. Do not create a GitHub Release for `v0.2.0` after the fact; the release workflow would attempt to publish the already-existing version.
+## Current release status
 
-The owner has requested that the GitHub Release workflow handle future npm releases. The workflow is `.github/workflows/release.yml`. At the last setup check, no `npm-publish` GitHub Environment existed, and npm Trusted Publisher configuration could not be verified from this workspace. Configure and verify both before publishing a future version. No npm token is stored or requested here.
+- `vjsrouter@0.3.2` is the npm `latest` release, published from merged `main` commit `824502f69e79e3ef02ec7ea8a1c3c5c084b064f6`.
+- GitHub Release `v0.3.2` is published. Release workflow run `49113556855` completed successfully, including the cross-platform product checks, documentation checks, Chromium/Firefox/WebKit browser tests, and npm Trusted Publishing with provenance.
+- The workflow uses the GitHub Environment `npm-publish`. The environment exists; its current GitHub API record has no protection rules, so approval or branch protections should not be assumed.
+- Trusted Publishing is proven by the successful workflow and the npm registry's trusted-publisher/provenance metadata for `0.3.2`. Do not create or use a long-lived npm token for this workflow.
 
 ## Workflow behavior
 
-The workflow runs only when a GitHub Release is published. It reruns the Ubuntu/macOS/Windows × Node 22.18/24 matrix, documentation verification, package dry run, packed-consumer install, and dependency audits before publishing. The publish job checks that the tag matches `v${package.json.version}`, the tagged commit is on `main`, and package/license metadata remains valid. It uses npm Trusted Publishing (OIDC) with provenance, not an `NPM_TOKEN`.
+`.github/workflows/release.yml` runs when a GitHub Release is published, or on an authorized manual retry with a release tag. The release-verification matrix runs on Ubuntu, macOS, and Windows with Node.js 22.18.0 and 24.x. It runs product tests, type checking, example check/build, package dry-run, and production-dependency audit. A separate Node 24 job checks the documentation site, verifies root and `/vjsRouter` base-path builds, and audits website dependencies. Browser E2E runs separately on Chromium, Firefox, and WebKit.
 
-## Required one-time setup for the next release
-
-1. In GitHub repository **Settings → Environments**, create the exact environment `npm-publish`. Configure release approval and branch/tag protections appropriate for the project. The workflow references this environment, but it was absent at the last check; the current workspace could not create it because GitHub returned HTTP 403 for environment administration.
-2. In the `vjsrouter` package settings on npmjs.com, add a **GitHub Actions Trusted Publisher** with these exact values:
-   - owner: `ctrotech-tutor`
-   - repository: `vjsRouter`
-   - workflow filename: `release.yml` (basename only)
-   - environment: `npm-publish`
-
-   The npm account settings are not accessible from this workspace, so this configuration remains unverified. Do not share passwords, tokens, or 2FA codes in chat.
-3. Ensure the release workflow is enabled and its OIDC/trusted-publisher settings match. Do not fall back to a stored npm token.
+Only after all verification jobs pass does the publish job use OIDC to run `npm publish --access public --provenance`. It verifies the release tag matches `v${package.json.version}`, the release/tag source is on `main`, and package, license, repository, and publish metadata match the workflow's release gate.
 
 ## Future release procedure
 
-1. Merge and verify the release changes on `main`; update `package.json` and `package-lock.json` to the new, unpublished version and finalize `CHANGELOG.md`.
-2. Confirm the package dry run contains the CLI, guides, and starter template, and verify the full CI/security matrix.
-3. Create a GitHub Release from the merged `main` commit with the exact matching `vX.Y.Z` tag. Publishing that GitHub Release triggers the release workflow, which runs its checks and publishes to npm via OIDC.
-4. After the workflow succeeds, verify the npm version, tarball contents, provenance, and a clean consumer install/build. Never separately run `npm publish` for the same version.
+1. Prepare a focused, user-meaningful change. Update `package.json`, `package-lock.json`, `CHANGELOG.md`, and version-sensitive documentation together. Never reuse an already-published version.
+2. Run the local product gates and documentation checks with supported Node versions; review the package dry run and ensure user materials are not included.
+3. Open a PR from the active branch. Wait for the full required CI/security checks, review the final diff, and merge it to `main`.
+4. Create a non-draft GitHub Release from the merged `main` commit with the exact matching `vX.Y.Z` tag. Publishing the GitHub Release triggers the release workflow.
+5. Wait for the release workflow to finish successfully. Then verify the npm `latest` dist-tag, exact version record, provenance, tarball contents, and a clean consumer install/build. Do not claim public availability before registry verification.
+6. If the website changed, deploy it separately according to `website/README.md` and verify the production alias and rendered pages. A package release does not itself deploy the documentation site.
 
-The workflow YAML cannot prove repository environment protections or npm Trusted Publisher account settings. A maintainer must verify those settings in their respective interfaces before the next release.
+Never run `npm publish` separately for a version handled by the release workflow. If the workflow fails, inspect the failed job first; only retry through the workflow after confirming the GitHub Release and `main` source still meet its gate.

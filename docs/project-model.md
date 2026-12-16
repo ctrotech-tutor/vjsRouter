@@ -34,7 +34,7 @@ All three read the same project configuration and discover the same route table.
 
 vjsRouter is a small static-site tool for people who want to organize multi-page sites with ordinary HTML. It provides route discovery, optional shared document composition, local development feedback, and static output.
 
-It is not a single-page application router. Links perform normal browser navigation, and pages remain complete HTML documents. The first release does not provide dynamic route parameters, catch-all routes, route aliases, nested or per-page layouts, server rendering, API endpoints, authentication, or a plugin system.
+It is not a single-page application router. Links perform normal browser navigation, and pages remain complete HTML documents. The supported CLI does not provide dynamic route parameters, catch-all routes, route aliases, nested or per-page layouts, server rendering, API endpoints, authentication, or a plugin system. The separate optional browser layout runtime is experimental and does not add route interception; see the [browser runtime guide](browser-runtime.md).
 
 ## Useful next steps
 

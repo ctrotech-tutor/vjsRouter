@@ -44,11 +44,11 @@ npm pack --pack-destination ../vjsrouter-package
 
 The package directory is placed beside the clone. Use the tarball filename printed by `npm pack` (for example, `vjsrouter-0.3.2.tgz` for this release). In PowerShell, create the folder with `New-Item -ItemType Directory -Force ../vjsrouter-package | Out-Null` instead of `mkdir -p`.
 
-Create a sibling site directory, initialize it, and install the tarball (in PowerShell, use `New-Item -ItemType Directory field-notes` followed by `Set-Location field-notes`):
+Create a sibling site directory, initialize it, and install the tarball (in PowerShell, use `New-Item -ItemType Directory ../field-notes` followed by `Set-Location ../field-notes`):
 
 ```sh
-mkdir field-notes
-cd field-notes
+mkdir -p ../field-notes
+cd ../field-notes
 npm init -y
 npm install --save-dev ../vjsrouter-package/vjsrouter-0.3.2.tgz
 ```
@@ -220,9 +220,7 @@ Open `/` and `/about/` in the local server. The links use normal browser navigat
 
 ### Diagnosing common project errors
 
-`check` and `build` exit nonzero when the project is invalid and print the actionable message to stderr. Common examples:
-
-For a broader set of fixes for invalid pages, configuration, watcher updates, and host-side 404s, see [Troubleshooting](troubleshooting.md). The CLI prints actionable human-readable messages; internal diagnostic codes and context are implementation details, not a programmatic API.
+`check` and `build` exit nonzero when the project is invalid and print the actionable message to stderr. Common causes include a missing root `index.html`, page files not named `index.html`, invalid route-directory names, malformed configuration, or incomplete HTML/layout slots. For fixes, see [Troubleshooting](troubleshooting.md). The CLI prints actionable human-readable messages; internal diagnostic codes and context are implementation details, not a programmatic API.
 
 ## Optional: deploy below a host path
 

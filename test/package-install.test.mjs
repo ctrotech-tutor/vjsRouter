@@ -175,6 +175,12 @@ test('packed package installs in an isolated consumer and its CLI checks and bui
     ], { cwd: consumerDirectory });
     assert.equal(versionOutput.trim(), `vjsrouter ${installedManifest.version}`);
   }
+  const recoveryHelp = runNpm([
+    'exec', '--prefix', consumerDirectory, '--', 'vjsrouter', 'recover', '--help',
+  ], { cwd: consumerDirectory });
+  assert.match(recoveryHelp, /--restore-previous/);
+  assert.match(recoveryHelp, /--keep-current/);
+  assert.match(recoveryHelp, /--confirm-no-build/);
 
   const starterDirectory = path.join(consumerDirectory, 'generated-starter');
   const initOutput = runInstalledCli(consumerDirectory, ['init', 'generated-starter', '--no-install']);

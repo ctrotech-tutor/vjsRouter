@@ -2,6 +2,11 @@
 
 All notable changes to vjsRouter are documented here. Keep entries user-focused; add a release date only when it has been verified.
 
+## 0.4.0
+
+- Added `vjsrouter recover` to inspect interrupted build transactions, restore a recorded previous output when the configured output is missing, or archive stale lock metadata while keeping the current output.
+- Recovery mutations require explicit confirmation that no build is active; malformed or unsafe transaction paths are refused, and staging/backup trees are preserved for inspection.
+
 ## 0.3.2
 
 - Hardened development-server page and asset reads against symlinked paths introduced after project discovery; unsafe requests are rejected rather than served from outside the discovered source tree.

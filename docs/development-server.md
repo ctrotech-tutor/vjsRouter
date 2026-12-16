@@ -3,7 +3,7 @@
 Run `vjsrouter dev` from your site directory to serve the pages while you work. It uses the same route discovery and document validation as `check` and `build`.
 
 ```sh
-npm run dev
+npx vjsrouter dev
 ```
 
 By default the server binds to `127.0.0.1:3000`. The command prints the local URL and the page/public directories it watches. Press Ctrl+C to stop it.
@@ -25,7 +25,7 @@ Set `PORT` to a valid integer from `0` through `65535`. Port `0` asks the operat
 The default host is loopback, so other devices cannot connect. To intentionally make the server reachable from a container, preview proxy, or trusted local network, set `VJS_HOST` to `0.0.0.0`:
 
 ```sh
-PORT=4173 VJS_HOST=0.0.0.0 npm run dev
+PORT=4173 VJS_HOST=0.0.0.0 npx vjsrouter dev
 ```
 
 PowerShell:
@@ -33,7 +33,7 @@ PowerShell:
 ```powershell
 $env:PORT = '4173'
 $env:VJS_HOST = '0.0.0.0'
-npm run dev
+npx vjsrouter dev
 ```
 
 Binding to all interfaces exposes the development server to reachable networks. Use it only when needed, and do not treat the development server as a production server.
@@ -46,7 +46,7 @@ Binding to all interfaces exposes the development server to reachable networks. 
 - If the server cannot bind, choose another `PORT` and check whether a local firewall or another process is using the address.
 - If a page's strict CSP blocks reloads, allow the same-origin development script and EventSource connection, or temporarily relax the policy only in local development.
 
-The watcher is a development convenience. Always run `vjsrouter check` and `vjsrouter build` before deploying.
+The watcher is a development convenience. Always run `npx vjsrouter check` and `npx vjsrouter build` before deploying.
 
 ## See also
 

@@ -39,7 +39,7 @@ Check that `pagesDirectory` points to the intended relative directory and that i
 
 ### A page is rejected as incomplete HTML
 
-A route page must be a full document with `<!doctype html>`, `<html>`, `<head>`, `<body>`, and exactly one `<title>` in `<head>`. A fragment such as `<h1>Hello</h1>` is not a route page. See [HTML and layouts](layouts-and-html.md).
+A route page must be a full document with `<!doctype html>`, `<html>`, `<head>`, and `<body>`; a fragment such as `<h1>Hello</h1>` is not a route page. Without a shared layout, it needs exactly one `<title>` in `<head>`. With a layout, the composed document needs exactly one title: each input may have at most one, and the layout title is used if the page has none. See [HTML and layouts](layouts-and-html.md).
 
 ### A page file does not create a route
 
@@ -57,7 +57,7 @@ Check that `_layout.html` is directly inside the pages directory and that it is 
 
 ### The server cannot listen on the requested port
 
-Choose a free port with `PORT`, for example `PORT=4173 npm run dev`. Confirm another process is not already using the address. `PORT` must be an integer from `0` through `65535`; port `0` selects an available port.
+Choose a free port with `PORT`, for example `PORT=4173 npx vjsrouter dev`. Confirm another process is not already using the address. `PORT` must be an integer from `0` through `65535`; port `0` selects an available port.
 
 ### Another device or preview cannot connect
 
@@ -79,7 +79,7 @@ The configured `basePath` must match the exact mount path on the host, such as `
 
 ### A build lock is reported
 
-First make sure no vjsRouter build is still running. An interrupted build may leave recovery files or a lock beside the output; read the full error and recovery path before taking action. Do not remove a lock while another build could still be active, and do not delete recovery files until the previous output has been checked.
+First make sure no vjsRouter build is still running. Inspect the recorded paths with `npx vjsrouter recover`. If the configured output is missing and the previous-output backup is present, restore it with `npx vjsrouter recover --restore-previous --confirm-no-build`. If the current output exists and you have verified it is the one to keep, use `npx vjsrouter recover --keep-current --confirm-no-build` to archive the lock metadata. Both actions preserve staging and backup trees. Do not remove recovery files until you have verified the output you need; ambiguous or malformed metadata is refused for manual inspection.
 
 ## Still stuck?
 

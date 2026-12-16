@@ -14,6 +14,7 @@ export type UserErrorCode =
   | 'PROJECT_READ_FAILED'
   | 'BUILD_OUTPUT_CONFLICT'
   | 'BUILD_LOCKED'
+  | 'BUILD_RECOVERY'
   | 'BUILD_INPUT_CHANGED'
   | 'BUILD_FAILED';
 

@@ -75,6 +75,10 @@ function canonicalTestPath(target) {
   }
 }
 
+function recoveryMetadataPath(target) {
+  return process.platform === 'win32' ? path.resolve(target) : canonicalTestPath(target);
+}
+
 function runCli(root, args, environment = {}) {
   return spawnSync(process.execPath, [cliEntry, ...args], {
     cwd: root,
@@ -1523,6 +1527,121 @@ test('refuses a pre-existing build lock without touching the current output', as
   assert.deepEqual(lockError.context, { outputDirectory: output, lockDirectory: lock });
   assert.equal(await readFile(path.join(output, 'current.txt'), 'utf8'), 'keep existing output');
   assert.equal(await readFile(path.join(lock, 'owner.json'), 'utf8'), JSON.stringify({ pid: 123, startedAt: 'interrupted' }));
+});
+
+test('inspects interrupted build state and safely restores a missing previous output', async (t) => {
+  const root = await makeProject(t);
+  const output = path.join(root, 'dist');
+  const lock = path.join(root, '.vjsrouter-build-lock-dist');
+  const backup = path.join(root, '.vjsrouter-backup-00000000-0000-4000-8000-000000000001');
+  const staging = path.join(root, '.vjsrouter-build-recovery-test');
+  await mkdir(lock);
+  await mkdir(backup);
+  await mkdir(staging);
+  await writeFile(path.join(backup, 'previous.txt'), 'previous known-good output');
+  await writeFile(path.join(staging, 'index.html'), 'incomplete candidate output');
+  await writeFile(path.join(lock, 'transaction.json'), JSON.stringify({
+    phase: 'promotion-prepared',
+    outputDirectory: recoveryMetadataPath(output),
+    stagingDirectory: recoveryMetadataPath(staging),
+    backupDirectory: recoveryMetadataPath(backup),
+    previousOutputExists: true,
+  }));
+
+  const inspected = runCli(root, ['recover']);
+  assert.ifError(inspected.error);
+  assert.equal(inspected.status, 0, inspected.stderr);
+  assert.match(inspected.stdout, /Configured output: .*missing/);
+  assert.match(inspected.stdout, /--restore-previous --confirm-no-build/);
+  await assert.rejects(lstat(output), { code: 'ENOENT' });
+  await readFile(path.join(backup, 'previous.txt'), 'utf8');
+  await readFile(path.join(staging, 'index.html'), 'utf8');
+  await readFile(path.join(lock, 'transaction.json'), 'utf8');
+
+  const unconfirmed = runCli(root, ['recover', '--restore-previous']);
+  assert.ifError(unconfirmed.error);
+  assert.equal(unconfirmed.status, 1);
+  assert.match(unconfirmed.stderr, /--confirm-no-build/);
+  await assert.rejects(lstat(output), { code: 'ENOENT' });
+
+  const restored = runCli(root, ['recover', '--restore-previous', '--confirm-no-build']);
+  assert.ifError(restored.error);
+  assert.equal(restored.status, 0, restored.stderr);
+  assert.match(restored.stdout, /Restored the previous output/);
+  assert.match(restored.stdout, /\.vjsrouter-recovered-lock-/);
+  assert.equal(await readFile(path.join(output, 'previous.txt'), 'utf8'), 'previous known-good output');
+  await assert.rejects(lstat(backup), { code: 'ENOENT' });
+  await readFile(path.join(staging, 'index.html'), 'utf8');
+  await assert.rejects(lstat(lock), { code: 'ENOENT' });
+
+  await buildSite(root);
+  assert.match(await readFile(path.join(output, 'index.html'), 'utf8'), /<h1>Home page<\/h1>/);
+});
+
+test('keeps current output and archives stale lock metadata without deleting backup or staging trees', async (t) => {
+  const root = await makeProject(t);
+  const output = path.join(root, 'dist');
+  const lock = path.join(root, '.vjsrouter-build-lock-dist');
+  const backup = path.join(root, '.vjsrouter-backup-00000000-0000-4000-8000-000000000002');
+  const staging = path.join(root, '.vjsrouter-build-recovery-test');
+  await mkdir(output);
+  await mkdir(lock);
+  await mkdir(backup);
+  await mkdir(staging);
+  await writeFile(path.join(output, 'current.txt'), 'current output');
+  await writeFile(path.join(backup, 'previous.txt'), 'previous output');
+  await writeFile(path.join(staging, 'candidate.txt'), 'staged output');
+  await writeFile(path.join(lock, 'transaction.json'), JSON.stringify({
+    phase: 'promotion-prepared',
+    outputDirectory: recoveryMetadataPath(output),
+    stagingDirectory: recoveryMetadataPath(staging),
+    backupDirectory: recoveryMetadataPath(backup),
+    previousOutputExists: true,
+  }));
+
+  const refusedRestore = runCli(root, ['recover', '--restore-previous', '--confirm-no-build']);
+  assert.ifError(refusedRestore.error);
+  assert.equal(refusedRestore.status, 1);
+  assert.match(refusedRestore.stderr, /refusing to overwrite it/);
+  assert.equal(await readFile(path.join(output, 'current.txt'), 'utf8'), 'current output');
+  await readFile(path.join(backup, 'previous.txt'), 'utf8');
+  await readFile(path.join(staging, 'candidate.txt'), 'utf8');
+  await readFile(path.join(lock, 'transaction.json'), 'utf8');
+
+  const kept = runCli(root, ['recover', '--keep-current', '--confirm-no-build']);
+  assert.ifError(kept.error);
+  assert.equal(kept.status, 0, kept.stderr);
+  assert.match(kept.stdout, /Kept the current output/);
+  assert.equal(await readFile(path.join(output, 'current.txt'), 'utf8'), 'current output');
+  await readFile(path.join(backup, 'previous.txt'), 'utf8');
+  await readFile(path.join(staging, 'candidate.txt'), 'utf8');
+  await assert.rejects(lstat(lock), { code: 'ENOENT' });
+  const archiveMatch = kept.stdout.match(/Archived the lock metadata at (.+);/);
+  assert.ok(archiveMatch?.[1]);
+  await readFile(path.join(archiveMatch[1], 'transaction.json'), 'utf8');
+});
+
+test('refuses unsafe recovery metadata without changing lock or output', async (t) => {
+  const root = await makeProject(t);
+  const output = path.join(root, 'dist');
+  const lock = path.join(root, '.vjsrouter-build-lock-dist');
+  await mkdir(output);
+  await mkdir(lock);
+  await writeFile(path.join(output, 'current.txt'), 'preserve current output');
+  await writeFile(path.join(lock, 'transaction.json'), JSON.stringify({
+    phase: 'promotion-prepared',
+    outputDirectory: recoveryMetadataPath(output),
+    stagingDirectory: path.join(path.dirname(recoveryMetadataPath(root)), 'outside-staging'),
+    backupDirectory: recoveryMetadataPath(path.join(root, '.vjsrouter-backup-00000000-0000-4000-8000-000000000003')),
+    previousOutputExists: true,
+  }));
+
+  const refused = runCli(root, ['recover', '--keep-current', '--confirm-no-build']);
+  assert.ifError(refused.error);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /paths outside the configured output transaction/);
+  assert.equal(await readFile(path.join(output, 'current.txt'), 'utf8'), 'preserve current output');
+  await readFile(path.join(lock, 'transaction.json'), 'utf8');
 });
 
 test('classifies read denials during captured page and asset fingerprint verification', async (t) => {

@@ -4,10 +4,11 @@ This is the current maintainer handoff, checked against the merged `main` source
 
 ## Current release
 
-- **npm:** `vjsrouter@0.3.1` is the `latest` release. Its npm package and public GitHub Release are published from merged `main` commit `08ca96939d626ca7fb74ba23d41c1e388dc0d043`.
-- **Release scope:** v0.3.1 corrected stale published-version copy and CLI examples. It did not change CLI or runtime behavior.
+- **npm:** `vjsrouter@0.3.2` is the `latest` release. Its npm registry metadata identifies merged `main` commit `824502f69e79e3ef02ec7ea8a1c3c5c084b064f6`; the matching GitHub Release `v0.3.2` is published.
+- **Release scope:** v0.3.2 hardens development-server page and asset reads against symlinked paths introduced after project discovery. This is defense in depth, not an operating-system-wide atomic guarantee against a hostile concurrent filesystem writer.
 - **Product:** vjsRouter is a static-first CLI for organizing ordinary HTML pages. It checks projects, serves routes during development, and builds portable static files; it does not require a browser-side router or framework.
-- **Browser runtime:** the optional shared-layout runtime first shipped experimentally in v0.3.0. It remains experimental and is separate from the supported CLI workflow. The current browser guide intentionally pins its example to the manually smoke-tested v0.3.0 CDN artifact; local browser E2E coverage does not establish CDN/provider compatibility.
+- **Browser runtime:** the optional shared-layout runtime first shipped experimentally in v0.3.0. It remains experimental and is separate from the supported CLI workflow. The public browser guide intentionally pins its example to the v0.3.0 CDN artifact used in a manual demo smoke test; local browser E2E coverage does not establish CDN/provider compatibility.
+- **Documentation site:** the production deployment for the same merged commit is `READY`, its `vjsrouter.vercel.app` alias is assigned, and the live homepage and updated development-server and browser-runtime guides were checked after deployment.
 
 ## Public documentation and website
 
@@ -28,9 +29,9 @@ This is the current maintainer handoff, checked against the merged `main` source
 
 ## Verification and release gates
 
-The v0.3.1 release workflow completed successfully after a transient first-attempt macOS/Node 24 test failure was rerun and passed. The successful workflow covered the six Linux/macOS/Windows × Node 22.18/24 product-verification jobs, docs checks, Chromium/Firefox/WebKit E2E, production-dependency audits, and npm Trusted Publishing with provenance. Local package checks also passed all 113 product tests, type checks, example check/build, packed-consumer verification, package dry-run, and the production dependency audit.
+The v0.3.2 release workflow (`49113556855`) completed successfully. It covered six Linux/macOS/Windows × Node 22.18/24 product-verification jobs, the Node 24 documentation checks (including root and `/vjsRouter` base-path builds), Chromium/Firefox/WebKit browser E2E, production-dependency audits, and npm Trusted Publishing with provenance. Local package verification passed 114 product tests, type checks, example check/build, stress runs, package dry-run, and the production dependency audit. The live npm registry version record, `latest` dist-tag, Vercel deployment state, production alias, and rendered public guides were subsequently verified.
 
-The docs workspace's full audit originally found vulnerable transitive `css-what` versions under the Astro/SVGO toolchain. `website/package.json` pins the patched `css-what@8.1.0` through npm overrides; the website check, root and `/vjsRouter` base-path verifications, and full `npm audit` passed locally and in the release workflow. Reassess this override when upstream SVGO/css-select adopts the fixed range; do not remove it until the audit remains clean.
+The docs workspace's full audit originally found vulnerable transitive `css-what` versions under the Astro/SVGO toolchain. `website/package.json` pins the patched `css-what@8.1.0` through npm overrides. In the v0.3.2 release workflow, the Node 24 docs check, root and `/vjsRouter` base-path verifications, and full website `npm audit` passed. The local website check could not run on the installed Node.js 22.22.3 because the Astro toolchain requires Node.js 22.23.4 or newer; do not describe that local check as passed. Reassess this override when upstream SVGO/css-select adopts the fixed range; do not remove it until the audit remains clean.
 
 For future package releases, update `package.json`, `package-lock.json`, `CHANGELOG.md`, and any version-sensitive user docs together; run local gates; merge the PR to `main`; then publish a matching, non-draft GitHub Release so `.github/workflows/release.yml` can repeat cross-platform, docs, browser, and npm publication checks. Never publish unfinished framework experiments as supported CLI/runtime behavior.
 

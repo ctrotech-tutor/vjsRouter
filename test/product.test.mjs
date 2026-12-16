@@ -75,6 +75,10 @@ function canonicalTestPath(target) {
   }
 }
 
+function recoveryMetadataPath(target) {
+  return process.platform === 'win32' ? path.resolve(target) : canonicalTestPath(target);
+}
+
 function runCli(root, args, environment = {}) {
   return spawnSync(process.execPath, [cliEntry, ...args], {
     cwd: root,
@@ -1538,9 +1542,9 @@ test('inspects interrupted build state and safely restores a missing previous ou
   await writeFile(path.join(staging, 'index.html'), 'incomplete candidate output');
   await writeFile(path.join(lock, 'transaction.json'), JSON.stringify({
     phase: 'promotion-prepared',
-    outputDirectory: canonicalTestPath(output),
-    stagingDirectory: canonicalTestPath(staging),
-    backupDirectory: canonicalTestPath(backup),
+    outputDirectory: recoveryMetadataPath(output),
+    stagingDirectory: recoveryMetadataPath(staging),
+    backupDirectory: recoveryMetadataPath(backup),
     previousOutputExists: true,
   }));
 
@@ -1589,9 +1593,9 @@ test('keeps current output and archives stale lock metadata without deleting bac
   await writeFile(path.join(staging, 'candidate.txt'), 'staged output');
   await writeFile(path.join(lock, 'transaction.json'), JSON.stringify({
     phase: 'promotion-prepared',
-    outputDirectory: canonicalTestPath(output),
-    stagingDirectory: canonicalTestPath(staging),
-    backupDirectory: canonicalTestPath(backup),
+    outputDirectory: recoveryMetadataPath(output),
+    stagingDirectory: recoveryMetadataPath(staging),
+    backupDirectory: recoveryMetadataPath(backup),
     previousOutputExists: true,
   }));
 
@@ -1626,9 +1630,9 @@ test('refuses unsafe recovery metadata without changing lock or output', async (
   await writeFile(path.join(output, 'current.txt'), 'preserve current output');
   await writeFile(path.join(lock, 'transaction.json'), JSON.stringify({
     phase: 'promotion-prepared',
-    outputDirectory: canonicalTestPath(output),
-    stagingDirectory: path.join(path.dirname(canonicalTestPath(root)), 'outside-staging'),
-    backupDirectory: canonicalTestPath(path.join(root, '.vjsrouter-backup-00000000-0000-4000-8000-000000000003')),
+    outputDirectory: recoveryMetadataPath(output),
+    stagingDirectory: path.join(path.dirname(recoveryMetadataPath(root)), 'outside-staging'),
+    backupDirectory: recoveryMetadataPath(path.join(root, '.vjsrouter-backup-00000000-0000-4000-8000-000000000003')),
     previousOutputExists: true,
   }));
 
